@@ -1,5 +1,6 @@
 import Foundation
 import MakeitisieCore
+import Observation
 import UIKit
 
 @MainActor

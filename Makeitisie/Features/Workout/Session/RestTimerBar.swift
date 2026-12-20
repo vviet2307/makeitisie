@@ -3,11 +3,13 @@ import SwiftUI
 
 /// Pinned above the tab bar during a workout. While resting it counts down to
 /// the target and then up, coloured by where the rest sits in the
-/// exercise's range; "Start set" ends the rest and times the set.
+/// exercise's range; "Start set" ends the rest and times the set. Reaching
+/// the target plays a haptic, and the rest alert's sound when alerts are on.
 struct RestTimerBar: View {
     let phase: WorkoutTimerPhase
     let onStartSet: () -> Void
     let onExtend: () -> Void
+    let onShorten: () -> Void
     let onDismiss: () -> Void
 
     var body: some View {
@@ -22,11 +24,12 @@ struct RestTimerBar: View {
                         now: context.date,
                         onStartSet: onStartSet,
                         onExtend: onExtend,
+                        onShorten: onShorten,
                         onDismiss: onDismiss
                     )
                 }
-            case let .inSet(startedAt):
-                SetInProgressView(startedAt: startedAt, onDismiss: onDismiss)
+            case let .inSet(set):
+                SetInProgressView(set: set, onDismiss: onDismiss)
             }
         }
         .padding(Theme.Spacing.s)
@@ -40,6 +43,7 @@ private struct RestCountdownView: View {
     let now: Date
     let onStartSet: () -> Void
     let onExtend: () -> Void
+    let onShorten: () -> Void
     let onDismiss: () -> Void
 
     var body: some View {
@@ -74,9 +78,17 @@ private struct RestCountdownView: View {
                 .tint(status.color)
 
             HStack(spacing: Theme.Spacing.xs) {
+                Button(action: onShorten) {
+                    Text("−15 s")
+                        .frame(minWidth: 48)
+                }
+                .buttonStyle(.bordered)
+                .disabled(!rest.canShorten)
+                .accessibilityLabel("Remove 15 seconds")
+
                 Button(action: onExtend) {
                     Text("+15 s")
-                        .frame(minWidth: 56)
+                        .frame(minWidth: 48)
                 }
                 .buttonStyle(.bordered)
                 .disabled(!rest.canExtend)
@@ -104,7 +116,7 @@ private struct RestCountdownView: View {
 }
 
 private struct SetInProgressView: View {
-    let startedAt: Date
+    let set: SetTimer
     let onDismiss: () -> Void
 
     var body: some View {
@@ -114,12 +126,13 @@ private struct SetInProgressView: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(Color.accentColor)
                     .textCase(.uppercase)
-                Text("Log it when you're done.")
+                Text(set.exerciseName.map { "\($0): log it when you're done." } ?? "Log it when you're done.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             Spacer()
-            Text(startedAt, style: .timer)
+            Text(set.startedAt, style: .timer)
                 .font(.system(size: 34, weight: .bold, design: .rounded))
                 .monospacedDigit()
             Button(action: onDismiss) {

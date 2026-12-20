@@ -43,6 +43,7 @@ targets:
       - path: Shared
     dependencies:
       - package: MakeitisieCore
+      - target: MakeitisieWidgets
     info:
       path: Config/Makeitisie-Info.plist
       properties:
@@ -51,6 +52,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
+        # Rest timer on the Lock Screen and in the Dynamic Island.
+        NSSupportsLiveActivities: true
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UILaunchScreen: {}
@@ -73,6 +76,38 @@ targets:
         - MakeitisieTests
         - package: MakeitisieCore/MakeitisieCoreTests
       gatherCoverageData: true
+
+  # Live Activity (Lock Screen + Dynamic Island) for the rest timer. Its
+  # buttons are App Intents that the system runs inside the app's process.
+  MakeitisieWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MakeitisieWidgets
+      - path: Shared
+    dependencies:
+      - package: MakeitisieCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Config/MakeitisieWidgets-Info.plist
+      properties:
+        CFBundleDisplayName: Makeitisie
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Config/MakeitisieWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.vviet2307.makeitisie
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vviet2307.makeitisie.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        ENABLE_PREVIEWS: YES
 
   MakeitisieTests:
     type: bundle.unit-test

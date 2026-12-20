@@ -105,7 +105,8 @@ struct RestTimingTests {
         let phases: [WorkoutTimerPhase] = [
             .idle,
             .resting(RestTimer(startedAt: t0, range: range, extraSeconds: 15, exerciseName: "Squat")),
-            .inSet(startedAt: t0),
+            .inSet(SetTimer(startedAt: t0)),
+            .inSet(SetTimer(startedAt: t0, exerciseName: "Squat", plan: SetPlan(number: 2, count: 3, weightKg: 100, reps: 5))),
         ]
         for phase in phases {
             let data = try JSONEncoder().encode(phase)

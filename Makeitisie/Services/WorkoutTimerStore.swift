@@ -1,13 +1,17 @@
 import Foundation
 import MakeitisieCore
 import OSLog
+import Observation
 
 /// Holds the workout timer phase (resting or in a set) and persists it, so
 /// the rest countdown survives the app being suspended, killed or relaunched.
 ///
 /// Stored in the App Group defaults rather than SwiftData: it is transient
-/// UI state, not history, and the Live Activity extension (Phase 3) reads it
-/// from the same place. Rest actually taken is recorded on each set.
+/// UI state, not history. Rest actually taken is recorded on each set.
+///
+/// `onChange` lets `RestTimerCoordinator` mirror every change on the Lock
+/// Screen and in the rest notification, whichever screen or Live Activity
+/// button made it.
 @MainActor
 @Observable
 final class WorkoutTimerStore {
@@ -15,6 +19,9 @@ final class WorkoutTimerStore {
     private static let logger = Logger(subsystem: "Makeitisie", category: "WorkoutTimer")
 
     private(set) var phase: WorkoutTimerPhase
+
+    /// Called after each change with the previous and the new phase.
+    @ObservationIgnored var onChange: (@MainActor (_ previous: WorkoutTimerPhase, _ current: WorkoutTimerPhase) -> Void)?
 
     private let defaults: UserDefaults
 
@@ -25,8 +32,10 @@ final class WorkoutTimerStore {
 
     func update(_ newPhase: WorkoutTimerPhase) {
         guard newPhase != phase else { return }
+        let previous = phase
         phase = newPhase
         persist(newPhase)
+        onChange?(previous, newPhase)
     }
 
     private func persist(_ phase: WorkoutTimerPhase) {

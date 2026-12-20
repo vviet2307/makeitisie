@@ -1,13 +1,17 @@
 import MakeitisieCore
 import SwiftUI
+import UIKit
 
-/// App settings available so far: appearance, units and training defaults.
-/// Rest ranges, cardio, nutrition and notification settings join in their phases.
+/// App settings available so far: appearance, units, training defaults and
+/// the rest alert. Rest ranges, cardio, nutrition and reminder settings join
+/// in their phases.
 struct SettingsView: View {
     @State private var viewModel: SettingsViewModel
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     init(services: AppServices) {
-        _viewModel = State(initialValue: SettingsViewModel(repository: services.settings))
+        _viewModel = State(initialValue: SettingsViewModel(repository: services.settings, restTimer: services.restTimer))
     }
 
     var body: some View {
@@ -49,6 +53,23 @@ struct SettingsView: View {
                 Text("Increments apply to new exercises and to imported programs that don't set their own. Each exercise can still use its own increment, including 1.25 kg micro-plates.")
             }
 
+            Section {
+                Toggle("Rest alert", isOn: $viewModel.restAlertsEnabled)
+                    .frame(minHeight: Theme.Size.minimumTapTarget)
+                if viewModel.isRestAlertBlocked {
+                    Button {
+                        openNotificationSettings()
+                    } label: {
+                        Label("Allow notifications in iOS Settings", systemImage: "bell.slash")
+                    }
+                    .frame(minHeight: Theme.Size.minimumTapTarget)
+                }
+            } header: {
+                Text("Rest timer")
+            } footer: {
+                Text("Notifies you when the rest target is reached, even with the phone locked. The Lock Screen and Dynamic Island timer can be turned off in iOS Settings › Makeitisie › Live Activities.")
+            }
+
             Section("About") {
                 LabeledContent("Version", value: Self.appVersion)
                 Label("All data stays on this iPhone. No account, no cloud.", systemImage: "lock.iphone")
@@ -59,6 +80,17 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .errorAlert($viewModel.errorAlert)
         .onAppear { viewModel.load() }
+        .task { await viewModel.loadNotificationPermission() }
+        .onChange(of: scenePhase) { _, phase in
+            // The user may have changed the permission in iOS Settings.
+            guard phase == .active else { return }
+            Task { await viewModel.loadNotificationPermission() }
+        }
+    }
+
+    private func openNotificationSettings() {
+        guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
+        openURL(url)
     }
 
     private func incrementPicker(_ title: String, selection: Binding<Double>) -> some View {

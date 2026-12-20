@@ -84,6 +84,7 @@ struct ActiveWorkoutView: View {
                         phase: viewModel.timerPhase,
                         onStartSet: { viewModel.startSet() },
                         onExtend: { viewModel.extendRest() },
+                        onShorten: { viewModel.shortenRest() },
                         onDismiss: { viewModel.dismissTimer() }
                     )
                     .padding(.horizontal, Theme.Spacing.s)

@@ -1,5 +1,6 @@
 import Foundation
 import MakeitisieCore
+import Observation
 import SwiftData
 
 /// Display-ready summary of the next program day.

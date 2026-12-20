@@ -1,5 +1,6 @@
 import Foundation
 import MakeitisieCore
+import Observation
 import SwiftData
 
 /// Values being edited for the focused set row. Applied to the set only when
@@ -258,6 +259,10 @@ final class ActiveWorkoutViewModel {
 
     func extendRest() {
         workouts.extendRest()
+    }
+
+    func shortenRest() {
+        workouts.shortenRest()
     }
 
     func dismissTimer() {

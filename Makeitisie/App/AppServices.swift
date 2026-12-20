@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftData
 
 /// Composition root: builds repositories and services once and hands them to
@@ -13,6 +14,9 @@ final class AppServices {
     let programTransfer: ProgramTransferService
     let programEditing: ProgramEditingService
     let workouts: WorkoutSessionService
+    /// Live Activity, rest notification and Live Activity buttons. Inactive
+    /// until `restTimer.start()`, which only the app launch calls.
+    let restTimer: RestTimerCoordinator
 
     /// - Parameter timerDefaults: Where the workout timer persists; tests pass
     ///   an isolated suite.
@@ -31,13 +35,20 @@ final class AppServices {
             exercises: exercises,
             settings: settings
         )
-        self.workouts = WorkoutSessionService(
+        let workouts = WorkoutSessionService(
             context: context,
             sessions: WorkoutSessionRepository(context: context),
             attendance: AttendanceRepository(context: context, calendar: calendar),
             settings: settings,
             programEditing: programEditing,
             timer: WorkoutTimerStore(defaults: timerDefaults)
+        )
+        self.workouts = workouts
+        self.restTimer = RestTimerCoordinator(
+            workouts: workouts,
+            settings: settings,
+            liveActivity: RestLiveActivityController(),
+            notifications: RestNotificationScheduler(settings: settings)
         )
     }
 

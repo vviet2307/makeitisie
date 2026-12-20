@@ -46,6 +46,9 @@ enum AppLaunch {
                 logger.error("Seeding failed: \(error.localizedDescription, privacy: .public)")
             }
             let settings = try services.settings.current()
+            // Before anything else can run: a Live Activity button may be what
+            // launched the app, in the background.
+            services.restTimer.start()
             return .ready(container, services, settings)
         } catch {
             logger.fault("Could not open the data store: \(error.localizedDescription, privacy: .public)")

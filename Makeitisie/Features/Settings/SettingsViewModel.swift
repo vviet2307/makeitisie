@@ -1,5 +1,6 @@
 import Foundation
 import MakeitisieCore
+import Observation
 
 /// Edits `UserSettings`. Every change is persisted immediately.
 ///
@@ -11,12 +12,16 @@ final class SettingsViewModel {
     static let weeklyGymTargetRange = 1...7
 
     private(set) var settings: UserSettings?
+    /// iOS notification permission; `nil` until loaded.
+    private(set) var notificationPermission: NotificationPermission?
     var errorAlert = ErrorAlert()
 
     private let repository: SettingsRepository
+    private let restTimer: RestTimerCoordinator
 
-    init(repository: SettingsRepository) {
+    init(repository: SettingsRepository, restTimer: RestTimerCoordinator) {
         self.repository = repository
+        self.restTimer = restTimer
     }
 
     func load() {
@@ -43,6 +48,8 @@ final class SettingsViewModel {
                 settings.upperBodyIncrementKg = Self.snapped(settings.upperBodyIncrementKg, to: newValue)
                 settings.lowerBodyCompoundIncrementKg = Self.snapped(settings.lowerBodyCompoundIncrementKg, to: newValue)
             }
+            // The Lock Screen and the alert show the next set's weight.
+            restTimer.refresh()
         }
     }
 
@@ -81,6 +88,28 @@ final class SettingsViewModel {
         }
     }
 
+    /// Notification when a rest reaches its target. Turning it on asks for
+    /// permission if iOS has never asked.
+    var restAlertsEnabled: Bool {
+        get { settings?.restNotificationsEnabled ?? true }
+        set {
+            update { $0.restNotificationsEnabled = newValue }
+            restTimer.refresh()
+            if newValue {
+                Task { await requestNotificationPermissionIfNeeded() }
+            }
+        }
+    }
+
+    /// Rest alerts are on, but iOS blocks the app's notifications.
+    var isRestAlertBlocked: Bool {
+        restAlertsEnabled && notificationPermission == .denied
+    }
+
+    func loadNotificationPermission() async {
+        notificationPermission = await restTimer.notificationPermission()
+    }
+
     /// "2.5 kg", "5 lb"
     func label(forIncrement value: Double) -> String {
         WeightFormatter.string(fromKilograms: weightUnit.toKilograms(value), unit: weightUnit)
@@ -92,6 +121,16 @@ final class SettingsViewModel {
 
     private static func snapped(_ kilograms: Double, to unit: WeightUnit) -> Double {
         unit.toKilograms(unit.closestIncrementOption(toKilograms: kilograms))
+    }
+
+    private func requestNotificationPermissionIfNeeded() async {
+        guard await restTimer.notificationPermission() == .notDetermined else {
+            await loadNotificationPermission()
+            return
+        }
+        notificationPermission = await restTimer.requestNotificationPermission()
+        // Schedules the alert for a rest already running, now that it may show.
+        restTimer.refresh()
     }
 
     private func update(_ change: (UserSettings) -> Void) {

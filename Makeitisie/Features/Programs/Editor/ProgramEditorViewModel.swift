@@ -1,5 +1,6 @@
 import Foundation
 import MakeitisieCore
+import Observation
 
 /// Edits a program's name, notes and days. Text fields keep a local draft and
 /// are committed on submit or when the screen closes; structural changes are

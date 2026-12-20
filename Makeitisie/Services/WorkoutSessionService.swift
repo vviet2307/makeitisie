@@ -215,6 +215,9 @@ final class WorkoutSessionService {
         if timer.phase.restTimer?.startedAt == completedAt {
             timer.update(.idle)
         }
+        if let session = set.sessionExercise?.session {
+            refreshRestTimer(in: session)
+        }
     }
 
     /// Adds a planned row copying the exercise's last row.
@@ -225,7 +228,7 @@ final class WorkoutSessionService {
         guard rows.count < SetLoggingLimits.setsPerExercise.upperBound else { throw WorkoutSessionError.tooManySets }
         let template = rows.last
 
-        return try context.saveChanges {
+        let added = try context.saveChanges {
             let set = LoggedSet(
                 setIndex: rows.count,
                 weightKg: template?.weightKg ?? 0,
@@ -237,6 +240,10 @@ final class WorkoutSessionService {
             reindex(rows)
             return set
         }
+        if let session = sessionExercise.session {
+            refreshRestTimer(in: session)
+        }
+        return added
     }
 
     func removeSet(_ set: LoggedSet) throws {
@@ -246,6 +253,7 @@ final class WorkoutSessionService {
             $0.performedBy == .me && $0.persistentModelID != set.persistentModelID
         }
         let completedAt = set.completedAt
+        let session = sessionExercise.session
         try context.saveChanges {
             context.delete(set)
             reindex(remaining)
@@ -253,18 +261,34 @@ final class WorkoutSessionService {
         if let completedAt, timer.phase.restTimer?.startedAt == completedAt {
             timer.update(.idle)
         }
+        if let session {
+            refreshRestTimer(in: session)
+        }
     }
 
     // MARK: - Timer
 
     /// Ends the rest now and times the set (exact rest and set duration).
     func startSet(now: Date = .now) {
-        timer.update(.inSet(startedAt: now))
+        timer.update(timer.phase.startingSet(at: now))
+    }
+
+    /// Live Activity "Skip rest": "Start set", but only while resting, so a
+    /// leftover Lock Screen button cannot start a set out of nowhere.
+    func skipRest(now: Date = .now) {
+        guard timer.phase.restTimer != nil else { return }
+        startSet(now: now)
     }
 
     func extendRest() {
         guard var rest = timer.phase.restTimer else { return }
         rest.extend()
+        timer.update(.resting(rest))
+    }
+
+    func shortenRest() {
+        guard var rest = timer.phase.restTimer else { return }
+        rest.shorten()
         timer.update(.resting(rest))
     }
 
@@ -283,7 +307,7 @@ final class WorkoutSessionService {
         }
         let defaults = try settings.current().trainingDefaults
 
-        return try context.saveChanges {
+        let added = try context.saveChanges {
             var slot: PlannedExercise?
             if alsoAddToProgram, let day = session.programDay {
                 slot = try programEditing.insertPlannedExercise(exercise, into: day)
@@ -308,6 +332,8 @@ final class WorkoutSessionService {
             )
             return sessionExercise
         }
+        refreshRestTimer(in: session)
+        return added
     }
 
     /// Removes the exercise and its sets (logged ones included) from the
@@ -324,6 +350,7 @@ final class WorkoutSessionService {
             context.delete(sessionExercise)
             remaining.renumber()
         }
+        refreshRestTimer(in: session)
     }
 
     /// Swaps the exercise for the rest of the workout. Logged sets keep the
@@ -355,6 +382,9 @@ final class WorkoutSessionService {
             exercise.isArchived = false
             refillPlannedSets(of: sessionExercise, with: exercise)
         }
+        if let session = sessionExercise.session {
+            refreshRestTimer(in: session)
+        }
     }
 
     func moveExercises(
@@ -381,6 +411,7 @@ final class WorkoutSessionService {
                 programEditing.applyOrder(reordered.compactMap(\.plannedExercise), to: day)
             }
         }
+        refreshRestTimer(in: session)
     }
 
     // MARK: - Helpers
@@ -447,24 +478,55 @@ final class WorkoutSessionService {
             .max()
     }
 
-    /// Rests toward the next planned set: the next row of the same exercise,
-    /// else the first planned row of the workout. No timer after the last set.
+    /// Rests toward the next planned set. No timer after the last set.
     private func startRestTimer(after set: LoggedSet, in session: WorkoutSession, now: Date) {
-        let pending = session.orderedExercises.flatMap { sessionExercise in
-            sessionExercise.orderedSets.filter { !$0.isCompleted && $0.performedBy == .me }
-        }
-        let sameExercise = pending.first {
-            $0.sessionExercise?.persistentModelID == set.sessionExercise?.persistentModelID && $0.setIndex > set.setIndex
-        }
-        guard let next = sameExercise ?? pending.first, let nextExercise = next.sessionExercise else {
+        guard let next = nextPlannedSet(after: set, in: session), let nextExercise = next.sessionExercise else {
             timer.update(.idle)
             return
         }
         timer.update(.resting(RestTimer(
             startedAt: now,
             range: nextExercise.restRange,
-            exerciseName: nextExercise.exercise?.name ?? "Next set"
+            exerciseName: nextExercise.exercise?.name ?? "Next set",
+            nextSet: plan(for: next, in: nextExercise)
         )))
+    }
+
+    /// Keeps a running rest pointed at the right next set after the
+    /// workout's sets or exercises change (shown on the Lock Screen). The
+    /// countdown itself is left alone.
+    private func refreshRestTimer(in session: WorkoutSession) {
+        guard var rest = timer.phase.restTimer else { return }
+        let restingAfter = session.sets.first { $0.performedBy == .me && $0.completedAt == rest.startedAt }
+        if let next = nextPlannedSet(after: restingAfter, in: session), let nextExercise = next.sessionExercise {
+            rest.exerciseName = nextExercise.exercise?.name ?? rest.exerciseName
+            rest.nextSet = plan(for: next, in: nextExercise)
+        } else {
+            rest.nextSet = nil
+        }
+        timer.update(.resting(rest))
+    }
+
+    /// The next row of the same exercise as `logged`, else the first planned
+    /// row of the workout.
+    private func nextPlannedSet(after logged: LoggedSet?, in session: WorkoutSession) -> LoggedSet? {
+        let pending = session.orderedExercises.flatMap { sessionExercise in
+            sessionExercise.orderedSets.filter { !$0.isCompleted && $0.performedBy == .me }
+        }
+        let sameExercise = logged.flatMap { reference in
+            pending.first {
+                $0.sessionExercise?.persistentModelID == reference.sessionExercise?.persistentModelID
+                    && $0.setIndex > reference.setIndex
+            }
+        }
+        return sameExercise ?? pending.first
+    }
+
+    /// "Set 2 of 3 · 80 kg × 8" for a planned row.
+    private func plan(for set: LoggedSet, in sessionExercise: SessionExercise) -> SetPlan {
+        let rows = sessionExercise.orderedSets.filter { $0.performedBy == .me }
+        let index = rows.firstIndex { $0.persistentModelID == set.persistentModelID } ?? set.setIndex
+        return SetPlan(number: index + 1, count: rows.count, weightKg: set.weightKg, reps: set.targetReps)
     }
 
     private func reindex(_ sets: [LoggedSet]) {

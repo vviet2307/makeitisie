@@ -1,5 +1,6 @@
 import Foundation
 import MakeitisieCore
+import Observation
 
 /// Fields for a new library exercise.
 struct NewExerciseDraft: Equatable {

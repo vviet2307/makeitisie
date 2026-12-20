@@ -1,5 +1,6 @@
 import Foundation
 import MakeitisieCore
+import Observation
 import UIKit
 
 /// Import flow: pick a file or paste text → preview → save.

@@ -289,7 +289,7 @@ struct WorkoutSessionServiceTests {
         #expect(relaunched.workouts.timer.phase.restTimer?.startedAt == at(60))
     }
 
-    @Test("+15 s and closing the timer")
+    @Test("+15 s, −15 s and closing the timer")
     func timerControls() throws {
         let session = try workouts.start(day: try nextDay(), now: t0)
         let row = try #require(session.orderedExercises.first?.orderedSets.first)
@@ -297,7 +297,106 @@ struct WorkoutSessionServiceTests {
 
         workouts.extendRest()
         #expect(workouts.timer.phase.restTimer?.extraSeconds == RestTimer.extensionStepSeconds)
+        workouts.shortenRest()
+        workouts.shortenRest()
+        #expect(workouts.timer.phase.restTimer?.extraSeconds == -RestTimer.extensionStepSeconds)
         workouts.dismissTimer()
         #expect(workouts.timer.phase == .idle)
+    }
+
+    @Test("A rest names the next set and its load")
+    func restNamesNextSet() throws {
+        let session = try workouts.start(day: try nextDay(), now: t0)
+        let exercises = session.orderedExercises
+        let bench = try #require(exercises.first)
+        let rows = bench.orderedSets
+        try workouts.log(rows[0], weightKg: 60, reps: 10, rir: nil, now: at(60))
+
+        let rest = try #require(workouts.timer.phase.restTimer)
+        #expect(rest.exerciseName == bench.exercise?.name)
+        #expect(rest.nextSet == SetPlan(number: 2, count: rows.count, weightKg: 60, reps: rows[1].targetReps))
+
+        // After an exercise's last set, the rest leads into the next exercise.
+        for (index, row) in rows.enumerated().dropFirst() {
+            try workouts.log(row, weightKg: 60, reps: 10, rir: nil, now: at(60 + 200 * Double(index)))
+        }
+        let second = exercises[1]
+        let afterLast = try #require(workouts.timer.phase.restTimer)
+        #expect(afterLast.exerciseName == second.exercise?.name)
+        #expect(afterLast.range == second.restRange)
+        #expect(afterLast.nextSet?.number == 1)
+        #expect(afterLast.nextSet?.count == second.orderedSets.count)
+    }
+
+    @Test("Editing the workout mid-rest keeps the rest pointed at the next set")
+    func restFollowsEdits() throws {
+        let session = try workouts.start(day: try nextDay(), now: t0)
+        let bench = try #require(session.orderedExercises.first)
+        let plannedCount = bench.orderedSets.count
+        try workouts.log(bench.orderedSets[0], weightKg: 60, reps: 10, rir: nil, now: at(60))
+
+        try workouts.addSet(to: bench)
+        #expect(workouts.timer.phase.restTimer?.nextSet?.count == plannedCount + 1)
+
+        // Without bench sets left, the rest moves on to the next exercise;
+        // the countdown itself is untouched.
+        for set in bench.orderedSets where !set.isCompleted {
+            try workouts.removeSet(set)
+        }
+        let next = session.orderedExercises[1]
+        let rest = try #require(workouts.timer.phase.restTimer)
+        #expect(rest.exerciseName == next.exercise?.name)
+        #expect(rest.nextSet?.number == 1)
+        #expect(rest.startedAt == at(60))
+        #expect(rest.range == bench.restRange)
+    }
+
+    @Test("Skip rest starts the set only while resting, keeping what the set is")
+    func skipRest() throws {
+        let session = try workouts.start(day: try nextDay(), now: t0)
+        let bench = try #require(session.orderedExercises.first)
+        workouts.skipRest(now: at(10))
+        #expect(workouts.timer.phase == .idle)
+
+        try workouts.log(bench.orderedSets[0], weightKg: 60, reps: 10, rir: nil, now: at(60))
+        let rest = try #require(workouts.timer.phase.restTimer)
+        workouts.skipRest(now: at(200))
+        let set = try #require(workouts.timer.phase.setTimer)
+        #expect(set.startedAt == at(200))
+        #expect(set.exerciseName == rest.exerciseName)
+        #expect(set.plan == rest.nextSet)
+
+        // A second tap (e.g. from an outdated Lock Screen) changes nothing.
+        workouts.skipRest(now: at(230))
+        #expect(workouts.timer.phase.setStartedAt == at(200))
+    }
+
+    @Test("Every timer change is reported with the phase before it")
+    func timerChangesAreReported() throws {
+        let recorder = TimerChangeRecorder()
+        workouts.timer.onChange = { previous, current in
+            recorder.record(previous, current)
+        }
+        let session = try workouts.start(day: try nextDay(), now: t0)
+        let row = try #require(session.orderedExercises.first?.orderedSets.first)
+
+        try workouts.log(row, weightKg: 50, reps: 8, rir: nil, now: at(60))
+        workouts.extendRest()
+        workouts.startSet(now: at(250))
+        workouts.dismissTimer()
+
+        #expect(recorder.changes.count == 4)
+        #expect(recorder.changes.map { $0.current.startsNewRest(after: $0.previous) } == [true, false, false, false])
+        #expect(recorder.changes.first?.previous == .idle)
+        #expect(recorder.changes.last?.current == .idle)
+    }
+}
+
+@MainActor
+private final class TimerChangeRecorder {
+    private(set) var changes: [(previous: WorkoutTimerPhase, current: WorkoutTimerPhase)] = []
+
+    func record(_ previous: WorkoutTimerPhase, _ current: WorkoutTimerPhase) {
+        changes.append((previous, current))
     }
 }
