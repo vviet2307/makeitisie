@@ -21,6 +21,11 @@ final class AppServices {
     let progress: ProgressService
     /// Weigh-ins; manual entry for now.
     let bodyWeight: any BodyWeightSource
+    /// Food log, saved foods and targets.
+    let nutrition: NutritionService
+    /// The evening protein reminder. Inactive until `start()`, which only
+    /// the app launch calls.
+    let proteinReminder: ProteinReminderScheduler
     /// Live Activity, rest notification and Live Activity buttons. Inactive
     /// until `restTimer.start()`, which only the app launch calls.
     let restTimer: RestTimerCoordinator
@@ -58,7 +63,17 @@ final class AppServices {
         self.progression = progression
         self.workouts = workouts
         self.progress = ProgressService(sessions: sessions, attendance: attendance, settings: settings, calendar: calendar)
-        self.bodyWeight = BodyWeightRepository(context: context, calendar: calendar)
+        let bodyWeight = BodyWeightRepository(context: context, calendar: calendar)
+        self.bodyWeight = bodyWeight
+        let nutrition = NutritionService(
+            context: context,
+            repository: NutritionRepository(context: context, calendar: calendar),
+            settings: settings,
+            bodyWeight: bodyWeight,
+            calendar: calendar
+        )
+        self.nutrition = nutrition
+        self.proteinReminder = ProteinReminderScheduler(nutrition: nutrition, settings: settings, calendar: calendar)
         self.partners = PartnerRepository(context: context)
         self.restSuggestions = RestSuggestionService(
             sessions: sessions,

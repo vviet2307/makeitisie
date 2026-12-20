@@ -16,8 +16,8 @@ Built in phases; each phase is a working, testable build.
 | 4 | Adaptive rest ranges + Duo mode | **Done** |
 | 5 | Progression engine (unit-tested, rest-aware) + hints | **Done** |
 | 6 | Progress tab: attendance, streaks, exercise charts, body weight | **Done** |
-| 7 | Nutrition tab: remaining macros, quick add, saved foods, target calculator | Next |
-| 8 | Cardio mode, intervals, cardio Live Activity, nutrition link, cardio charts | |
+| 7 | Nutrition tab: remaining macros, quick add, saved foods, target calculator | **Done** |
+| 8 | Cardio mode, intervals, cardio Live Activity, nutrition link, cardio charts | Next |
 | 9 | Polish: haptics, empty states, accessibility, light/dark check | |
 
 ## Requirements
@@ -78,10 +78,14 @@ What's configured:
 - **⌘U** in Xcode runs both suites: `MakeitisieTests` (SwiftData services against an
   in-memory store: import/export, seeding, workouts and their timer, program editing,
   Duo mode, rest suggestions, progression pre-fill, hints, records, the deload
-  banner, attendance marks, weigh-ins and exercise history) and `MakeitisieCoreTests`
+  banner, attendance marks, weigh-ins, exercise history, food logging, saved foods,
+  targets, the protein reminder's inputs and the Nutrition screens' view models) and
+  `MakeitisieCoreTests`
   (domain logic, including what the Live Activity and the rest alerts show, rest advice
   and suggestions, the progression engine, personal records, the strength trend, the
-  attendance calendar and streaks, exercise progress and the body-weight trend). Tests never start Live Activities or notifications.
+  attendance calendar and streaks, exercise progress, the body-weight trend, the macro
+  budget, the target calculator, food entry rules and protein reminder timing). Tests
+  never start Live Activities or notifications.
 - The core package also runs without a simulator:
   `cd Packages/MakeitisieCore && swift test`.
 
@@ -114,10 +118,10 @@ Makeitisie/
   Models/         SwiftData @Model types (schema V1)
   Persistence/    versioned schema, migration plan, container (App Group store)
   Repositories/   data access: programs, exercises, sessions, partners, attendance,
-                  body weight, settings
+                  body weight, nutrition, settings
   Services/       workouts + Duo mode + timer, Live Activity + rest alerts, rest
-                  suggestions, progression, progress, program editing,
-                  import/export, seeding
+                  suggestions, progression, progress, nutrition + protein reminder,
+                  program editing, import/export, seeding
   Features/       Workout (+ Session, Duo), Programs (+ Editor), Exercises, Progress,
                   Nutrition, Settings (view + view model)
   DesignSystem/   theme tokens and shared components
@@ -363,6 +367,47 @@ a suggestion, a one-line reason and the rows to pre-fill. The first matching rul
   note until cardio logging arrives. No schema change: Phase 6 reads the existing
   `AttendanceDay`, `BodyWeightEntry` and workout records.
 
+### Nutrition tab
+
+- **One day at a time.** The arrows reach back to your first launch (or your first
+  entry), never past today; tap the date to jump back to today. It moves on to the new
+  day by itself when the app comes back after midnight.
+- **What's left.** A ring for calories (**1,240 kcal left**, or **120 kcal over** in
+  orange with a warning icon) and bars for protein (**85 g protein to go**, then
+  **Protein goal hit** with a green check) and fat (**22 g fat left** / **5 g fat
+  over**). Calories and fat are caps; protein is a minimum to reach. Without targets,
+  a **Set your targets** row takes their place and the day's totals still show.
+- **My foods.** Foods you save appear as chips, last used first: **one tap adds it**
+  to the day on screen (two taps from launch), with a 4-second **Undo**. Touch and
+  hold a chip to remove it from the list; entries already logged keep their values.
+  Re-adding copies the values, so editing a saved food never changes past entries.
+- **Add food** (quick add) uses the number pad: calories, protein and fat (a dot or a
+  comma for decimals), an optional name, and **Save to My foods** once there is a
+  name. Saving a name you already have updates that food instead of adding a second
+  one (names match ignoring case, accents and spacing). Limits: 0–5,000 kcal and
+  0–500 g per entry. Protein and fat worth clearly more calories than typed get a
+  hint, never a block (labels round). Food for an earlier day is logged at midday.
+- **Logged** lists the day's entries with their time; swipe to delete.
+- **Targets** (target icon): **Manual** steppers (±50 kcal, ±5 g, hold to repeat) or
+  the **Calculator**: Mifflin-St Jeor BMR × activity level − a deficit (250–1,000 kcal,
+  default 500), protein 1.6–2.4 g per kg (default 2.0), fat 20–35 % of calories with a
+  floor of 0.6 g per kg. From BMI 30, set a goal weight and base protein on it: per kg
+  of body weight would ask for an unrealistic amount. It warns under 1,500 kcal (men) or
+  1,200 kcal (women), when fat was raised to its floor and when protein and fat alone
+  exceed the calories. Body weight starts from your latest weigh-in; height, age and
+  sex are kept in your profile.
+- **Targets are versioned.** New targets apply from today; earlier days keep the ones
+  they had, so past days still read correctly. Changing targets twice in a day keeps
+  the last.
+- **Protein reminder** (Settings → Nutrition, off by default, 20:00): "You still need
+  X g protein today." It is rescheduled after every food or target change and when the
+  app opens, so the number is current; nothing is sent once you hit the target or
+  without targets. Tomorrow's reminder is queued with the full target in case the app
+  isn't opened before then. Turning it on asks for notification permission once.
+- Calories burned in cardio arrive with cardio logging, shown apart from the budget.
+  No schema change: Phase 7 uses the `FoodEntry`, `SavedFood` and `NutritionTargets`
+  models defined in Phase 1.
+
 ### Program import/export
 
 See [docs/PROGRAM_FORMAT.md](docs/PROGRAM_FORMAT.md). Programs → Import accepts a
@@ -370,6 +415,43 @@ See [docs/PROGRAM_FORMAT.md](docs/PROGRAM_FORMAT.md). Programs → Import accept
 only on confirmation. A program's Export menu shares a `.json` file or copies the JSON.
 **Copy AI prompt** puts a description of the format on the clipboard, ready to paste
 into an AI assistant along with your goals.
+
+## Testing Phase 7
+
+All of this works in the simulator except the reminder's delivery, which needs
+notifications allowed (the simulator shows them too).
+
+1. **No targets yet.** Nutrition shows **Today**, a **Set your targets** row and
+   "Nothing logged today yet."
+2. **Calculator.** Tap **Set your targets** (or the target icon): **Calculator** is
+   selected. Body weight shows 80.0 kg, or your latest weigh-in from Progress. Change
+   sex, height, age, activity and the deficit: **Suggested targets** update as you
+   tap. Raise the deficit to 1,000 kcal: with the defaults this lands under 1,500 kcal
+   and a warning appears (1,200 kcal for women). Tap **Use these targets**.
+3. **Goal weight.** Set body weight to 120 kg and height to 175 cm: a BMI note appears.
+   Turn on **Goal weight**: protein switches to **Goal weight** and drops.
+4. **Manual.** Targets → **Manual**: step calories by 50 and grams by 5 (hold to
+   repeat), **Save targets**. Push protein and fat past the calories to see the warning.
+5. **Quick add.** **Add food** → calories `320`, protein `30`, fat `12,5`, name
+   `Chicken wrap`, **Save to My foods** on → **Add**. The ring and bars update with
+   a success haptic: **kcal left**, **g protein to go**, **g fat left**.
+6. **Typos.** Quick add with calories `100` and protein `40`: a hint says it's worth a
+   second look, and **Add** still works. Type `3a0`: **Add** turns off with a message.
+7. **One tap.** **Chicken wrap** now sits under **My foods**. Tap it: it's added with
+   an **Undo** toast; tap **Undo** to take it back. Log `Chicken wrap` again in quick
+   add with other numbers: the chip updates rather than duplicating.
+8. **Over and goal hit.** Add food until protein passes its target (**Protein goal
+   hit**, green check) and calories pass theirs (**kcal over**, orange with an icon).
+9. **Delete.** Swipe an entry → **Delete**. Touch and hold a chip → **Remove from My
+   foods**: earlier entries keep their values.
+10. **Earlier days.** Tap the left arrow: **Yesterday**. Add food there (it's logged at
+    12:00) and tap the title to get back to today. The right arrow stops at today.
+11. **Targets history.** Change targets today: yesterday keeps the old ones.
+12. **Protein reminder.** Settings (gear) → Nutrition → **Protein reminder** on
+    (allow notifications) and set the time a minute or two ahead while still short of
+    protein: "You still need X g protein today." Log enough protein before the time:
+    no reminder. With notifications denied, the section offers **Allow notifications
+    in iOS Settings**.
 
 ## Testing Phase 6
 

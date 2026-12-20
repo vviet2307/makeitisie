@@ -55,6 +55,12 @@ enum Theme {
         /// De-emphasised marks under a highlighted series (daily weigh-ins
         /// under the 7-day average).
         static let chartMuted = Color(.systemGray)
+        /// Nutrition meters: the fill, a cap passed (calories, fat) and the
+        /// protein goal reached. State colours always come with an icon or a
+        /// label.
+        static let macroMeter = chartSeries
+        static let macroOver = Color.orange
+        static let macroGoalHit = Color.green
     }
 
     enum Chart {

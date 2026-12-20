@@ -3,15 +3,19 @@ import SwiftUI
 import UIKit
 
 /// App settings available so far: appearance, units, training defaults,
-/// planned gym days and the rest alert. Rest ranges, cardio, nutrition and
-/// reminder settings join in their phases.
+/// planned gym days, the rest alert and the protein reminder. Cardio
+/// settings join in their phase.
 struct SettingsView: View {
     @State private var viewModel: SettingsViewModel
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
     init(services: AppServices) {
-        _viewModel = State(initialValue: SettingsViewModel(repository: services.settings, restTimer: services.restTimer))
+        _viewModel = State(initialValue: SettingsViewModel(
+            repository: services.settings,
+            restTimer: services.restTimer,
+            proteinReminder: services.proteinReminder
+        ))
     }
 
     var body: some View {
@@ -71,6 +75,27 @@ struct SettingsView: View {
                 Text("Rest timer")
             } footer: {
                 Text("Notifies you when the rest target is reached, and gently again if the rest runs past the range maximum, even with the phone locked. The Lock Screen and Dynamic Island timer can be turned off in iOS Settings › Makeitisie › Live Activities.")
+            }
+
+            Section {
+                Toggle("Protein reminder", isOn: $viewModel.proteinReminderEnabled)
+                    .frame(minHeight: Theme.Size.minimumTapTarget)
+                if viewModel.proteinReminderEnabled {
+                    DatePicker("Time", selection: $viewModel.proteinReminderTime, displayedComponents: .hourAndMinute)
+                        .frame(minHeight: Theme.Size.minimumTapTarget)
+                }
+                if viewModel.isProteinReminderBlocked {
+                    Button {
+                        openNotificationSettings()
+                    } label: {
+                        Label("Allow notifications in iOS Settings", systemImage: "bell.slash")
+                    }
+                    .frame(minHeight: Theme.Size.minimumTapTarget)
+                }
+            } header: {
+                Text("Nutrition")
+            } footer: {
+                Text("Only when you're short: \"You still need 45 g protein today.\" Nothing is sent once you hit your protein target.")
             }
 
             Section("About") {

@@ -1,0 +1,215 @@
+import MakeitisieCore
+import SwiftUI
+
+/// "‹ Today ›": earlier days only, never past today. The title jumps back
+/// to today.
+struct DaySwitcher: View {
+    let title: String
+    let isToday: Bool
+    let canShowPrevious: Bool
+    let canShowNext: Bool
+    let onPrevious: () -> Void
+    let onNext: () -> Void
+    let onToday: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.s) {
+            arrow(systemImage: "chevron.left", label: "Previous day", isEnabled: canShowPrevious, action: onPrevious)
+
+            Button(action: onToday) {
+                VStack(spacing: 0) {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    if !isToday {
+                        Text("Back to today")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tint)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: Theme.Size.minimumTapTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(isToday)
+            .accessibilityLabel(title)
+            .accessibilityHint(isToday ? Text("") : Text("Goes back to today"))
+
+            arrow(systemImage: "chevron.right", label: "Next day", isEnabled: canShowNext, action: onNext)
+        }
+        .sensoryFeedback(.selection, trigger: title)
+    }
+
+    private func arrow(systemImage: String, label: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.headline)
+                .frame(width: Theme.Size.minimumTapTarget, height: Theme.Size.minimumTapTarget)
+                .background(Theme.Palette.controlBackground, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : 0.35)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Saved foods as chips: one tap adds, touch and hold removes.
+struct RecentFoodsRow: View {
+    let foods: [SavedFood]
+    let onAdd: (SavedFood) -> Void
+    let onRemove: (SavedFood) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: Theme.Spacing.xs) {
+                ForEach(foods) { food in
+                    Button {
+                        onAdd(food)
+                    } label: {
+                        FoodChip(food: food)
+                    }
+                    .buttonStyle(FoodChipButtonStyle())
+                    .contextMenu {
+                        Button(role: .destructive) {
+                            onRemove(food)
+                        } label: {
+                            Label("Remove from My foods", systemImage: "trash")
+                        }
+                    }
+                    .accessibilityLabel("Add \(food.name)")
+                    .accessibilityValue(food.macros.summary())
+                    .accessibilityAction(named: "Remove from My foods") {
+                        onRemove(food)
+                    }
+                }
+            }
+            .padding(.horizontal, Theme.Spacing.m)
+        }
+    }
+}
+
+private struct FoodChip: View {
+    static let minWidth: CGFloat = 96
+    static let maxWidth: CGFloat = 180
+
+    let food: SavedFood
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(food.name)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+            Text(NutritionFormat.kcal(food.kcal))
+                .font(.caption)
+                .monospacedDigit()
+            Text(NutritionFormat.proteinAndFat(food.macros))
+                .font(.caption2)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+        .frame(minWidth: Self.minWidth, maxWidth: Self.maxWidth, minHeight: Theme.Size.primaryTapTarget, alignment: .leading)
+        .padding(.horizontal, Theme.Spacing.s)
+        .padding(.vertical, Theme.Spacing.xs)
+        .background(Theme.Palette.controlBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+    }
+}
+
+/// Each chip handles its own tap inside a list row.
+private struct FoodChipButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// One logged food: name and time, calories, protein and fat.
+struct FoodEntryRow: View {
+    let entry: FoodEntry
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.displayName)
+                    .font(.body.weight(.medium))
+                Text(entry.loggedAt, format: .dateTime.hour().minute())
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: Theme.Spacing.xs)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(NutritionFormat.kcal(entry.kcal))
+                    .font(.body.weight(.semibold))
+                    .monospacedDigit()
+                Text(NutritionFormat.proteinAndFat(entry.macros))
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(minHeight: Theme.Size.minimumTapTarget)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "Added Greek yogurt · Undo" after a one-tap add.
+struct FoodUndoToast: View {
+    let foodName: String
+    let onUndo: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.s) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(Theme.Palette.completed)
+            Text("Added \(foodName)")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+            Spacer(minLength: Theme.Spacing.xs)
+            Button("Undo", action: onUndo)
+                .font(.subheadline.weight(.bold))
+                .frame(minWidth: Theme.Size.minimumTapTarget, minHeight: Theme.Size.minimumTapTarget)
+        }
+        .padding(.leading, Theme.Spacing.m)
+        .padding(.trailing, Theme.Spacing.xs)
+        .background(.thickMaterial, in: Capsule())
+        .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
+    }
+}
+
+/// A warning with its icon, so the colour is never the only signal.
+struct NutritionWarningLabel: View {
+    let message: String
+
+    var body: some View {
+        Label {
+            Text(message)
+                .font(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(Theme.Palette.macroOver)
+        }
+    }
+}
+
+/// Placeholder until cardio sessions are logged.
+struct CardioBurnNote: View {
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Cardio")
+                    .font(.subheadline.weight(.semibold))
+                Text("Calories burned in cardio will show here, kept apart from your budget.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: "flame")
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

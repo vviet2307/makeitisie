@@ -3,13 +3,6 @@ import MakeitisieCore
 import OSLog
 import UserNotifications
 
-/// Whether iOS lets the app show notifications.
-enum NotificationPermission: Sendable {
-    case notDetermined
-    case allowed
-    case denied
-}
-
 /// The rest notifications: "Time for your next set" at the target and a
 /// gentle nudge at the range maximum ("Rest is long", or in Duo mode "Alex,
 /// time to wrap up" while the partner is still lifting). At most one of each
@@ -116,26 +109,11 @@ final class RestNotificationScheduler {
     // MARK: - UserNotifications
 
     private nonisolated static func currentPermission() async -> NotificationPermission {
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        switch settings.authorizationStatus {
-        case .notDetermined:
-            return .notDetermined
-        case .authorized, .provisional, .ephemeral:
-            return .allowed
-        case .denied:
-            return .denied
-        @unknown default:
-            return .denied
-        }
+        await NotificationAuthorization.current()
     }
 
     private nonisolated static func requestAuthorization() async -> NotificationPermission {
-        do {
-            _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-        } catch {
-            logger.error("Notification permission request failed: \(error.localizedDescription, privacy: .public)")
-        }
-        return await currentPermission()
+        await NotificationAuthorization.request()
     }
 
     /// Replaces every pending rest alert with `alerts`.

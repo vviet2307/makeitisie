@@ -11,6 +11,7 @@ struct RootView: View {
     }
 
     @Environment(AppServices.self) private var services
+    @Environment(\.scenePhase) private var scenePhase
     /// Observed directly so appearance and unit changes apply app-wide at once.
     let settings: UserSettings
 
@@ -26,11 +27,17 @@ struct RootView: View {
                 .tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }
                 .tag(AppTab.progress)
 
-            NutritionTabView()
+            NutritionTabView(services: services)
                 .tabItem { Label("Nutrition", systemImage: "fork.knife") }
                 .tag(AppTab.nutrition)
         }
         .preferredColorScheme(settings.appearance.colorScheme)
+        .onChange(of: scenePhase) { _, phase in
+            // A new day, or food logged before the app was last closed.
+            if phase == .active {
+                services.proteinReminder.refresh()
+            }
+        }
     }
 }
 

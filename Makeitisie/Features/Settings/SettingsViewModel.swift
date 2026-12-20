@@ -18,10 +18,12 @@ final class SettingsViewModel {
 
     private let repository: SettingsRepository
     private let restTimer: RestTimerCoordinator
+    private let proteinReminder: ProteinReminderScheduler
 
-    init(repository: SettingsRepository, restTimer: RestTimerCoordinator) {
+    init(repository: SettingsRepository, restTimer: RestTimerCoordinator, proteinReminder: ProteinReminderScheduler) {
         self.repository = repository
         self.restTimer = restTimer
+        self.proteinReminder = proteinReminder
     }
 
     func load() {
@@ -123,6 +125,40 @@ final class SettingsViewModel {
         restAlertsEnabled && notificationPermission == .denied
     }
 
+    /// "You still need X g protein today" in the evening. Turning it on asks
+    /// for permission if iOS has never asked.
+    var proteinReminderEnabled: Bool {
+        get { settings?.proteinReminderEnabled ?? false }
+        set {
+            update { $0.proteinReminderEnabled = newValue }
+            proteinReminder.refresh()
+            if newValue {
+                Task { await requestReminderPermissionIfNeeded() }
+            }
+        }
+    }
+
+    /// The reminder time as a date today, for a time picker.
+    var proteinReminderTime: Date {
+        get {
+            let minute = settings?.proteinReminderMinuteOfDay ?? ProteinReminder.defaultMinuteOfDay
+            // Wall-clock hour and minute, so a daylight-saving day shows the same time.
+            return Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: .now)
+                ?? Calendar.current.startOfDay(for: .now)
+        }
+        set {
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
+            let fallback = ProteinReminder.defaultMinuteOfDay
+            let minute = (parts.hour ?? fallback / 60) * 60 + (parts.minute ?? fallback % 60)
+            update { $0.proteinReminderMinuteOfDay = minute }
+            proteinReminder.refresh()
+        }
+    }
+
+    var isProteinReminderBlocked: Bool {
+        proteinReminderEnabled && notificationPermission == .denied
+    }
+
     func loadNotificationPermission() async {
         notificationPermission = await restTimer.notificationPermission()
     }
@@ -138,6 +174,15 @@ final class SettingsViewModel {
 
     private static func snapped(_ kilograms: Double, to unit: WeightUnit) -> Double {
         unit.toKilograms(unit.closestIncrementOption(toKilograms: kilograms))
+    }
+
+    private func requestReminderPermissionIfNeeded() async {
+        guard await proteinReminder.permission() == .notDetermined else {
+            await loadNotificationPermission()
+            return
+        }
+        notificationPermission = await proteinReminder.requestPermission()
+        proteinReminder.refresh()
     }
 
     private func requestNotificationPermissionIfNeeded() async {
