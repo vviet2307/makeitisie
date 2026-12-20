@@ -18,11 +18,23 @@ struct CompletedWorkout: Identifiable {
     let dayName: String
     let summary: WorkoutSummary
     let nextDayName: String?
+    /// The Duo partner when they logged sets; `nil` when training alone.
+    let partnerName: String?
+    let restSuggestions: RestSuggestionsModel
+}
+
+/// "Short rest, expect fewer reps", shown for a moment after "Start set".
+struct ShortRestNotice: Identifiable, Equatable {
+    let id = UUID()
 }
 
 /// Drives the active workout screen. One set row is focused at a time; it
 /// shows the big steppers and the Log button. Logging moves focus to the
 /// next planned set.
+///
+/// In Duo mode the partner's rows sit next to the user's and focus follows
+/// the turn: logging the user's set focuses the partner's matching row, and
+/// logging the partner's set focuses the user's next one.
 @MainActor
 @Observable
 final class ActiveWorkoutViewModel {
@@ -40,16 +52,19 @@ final class ActiveWorkoutViewModel {
     private(set) var draft: SetDraft?
     /// Incremented on every logged set; drives the success haptic.
     private(set) var loggedCount = 0
+    private(set) var shortRestNotice: ShortRestNotice?
     var completedWorkout: CompletedWorkout?
     var errorAlert = ErrorAlert()
 
     private var lastPerformances: [PersistentIdentifier: LastPerformance] = [:]
     private let workouts: WorkoutSessionService
     private let settings: SettingsRepository
+    private let restSuggestions: RestSuggestionService
 
     init(services: AppServices) {
         self.workouts = services.workouts
         self.settings = services.settings
+        self.restSuggestions = services.restSuggestions
     }
 
     // MARK: - Loading
@@ -99,14 +114,73 @@ final class ActiveWorkoutViewModel {
         workouts.timer.phase
     }
 
+    // MARK: - Duo mode
+
+    var isDuo: Bool {
+        session?.isDuo == true
+    }
+
+    /// The partner's name while Duo mode is on.
+    var partnerName: String? {
+        isDuo ? session?.partner?.name : nil
+    }
+
+    var currentPartnerID: PersistentIdentifier? {
+        isDuo ? session?.partner?.persistentModelID : nil
+    }
+
+    var partnerClock: PartnerClock? {
+        workouts.timer.partner
+    }
+
+    var turn: Performer {
+        workouts.timer.state.turn
+    }
+
+    func startDuo(with partner: Partner) {
+        guard let session else { return }
+        perform {
+            try workouts.enableDuo(with: partner, in: session)
+            focusCurrentTurn()
+        }
+    }
+
+    func stopDuo() {
+        guard let session else { return }
+        perform {
+            try workouts.disableDuo(in: session)
+            if focusedSet == nil {
+                draft = nil
+                focusFirstPendingSet()
+            }
+        }
+    }
+
+    /// The big swap button. Focus follows the turn.
+    func swapTurn() {
+        workouts.swapTurn()
+        focusCurrentTurn()
+    }
+
     // MARK: - Display helpers
 
+    /// Rows shown on an exercise card: the user's, and in Duo mode the
+    /// partner's next to them.
     func rows(of sessionExercise: SessionExercise) -> [LoggedSet] {
+        isDuo ? sessionExercise.orderedSets : myRows(of: sessionExercise)
+    }
+
+    func myRows(of sessionExercise: SessionExercise) -> [LoggedSet] {
         sessionExercise.orderedSets.filter { $0.performedBy == .me }
     }
 
     func isFocused(_ set: LoggedSet) -> Bool {
         draft?.setID == set.persistentModelID
+    }
+
+    /// "Alex" for partner rows, `nil` for the user's.
+    func performerName(of set: LoggedSet) -> String? {
+        set.performedBy == .partner ? (session?.partner?.name ?? "Partner") : nil
     }
 
     func weightText(_ kilograms: Double, for exercise: Exercise?) -> String {
@@ -137,7 +211,7 @@ final class ActiveWorkoutViewModel {
 
     var focusedSet: LoggedSet? {
         guard let draft else { return nil }
-        return mySets.first { $0.persistentModelID == draft.setID }
+        return visibleSets.first { $0.persistentModelID == draft.setID }
     }
 
     func incrementWeight() {
@@ -176,7 +250,7 @@ final class ActiveWorkoutViewModel {
             if wasCompleted {
                 focus(set)
             } else {
-                focusNextPendingSet(after: set)
+                focusAfterLogging(set)
             }
         } catch {
             errorAlert.show(error)
@@ -204,7 +278,7 @@ final class ActiveWorkoutViewModel {
         perform {
             try workouts.removeSet(set)
             draft = nil
-            if let sessionExercise, let next = rows(of: sessionExercise).first(where: { !$0.isCompleted }) {
+            if let sessionExercise, let next = myRows(of: sessionExercise).first(where: { !$0.isCompleted }) {
                 focus(next)
             } else {
                 focusFirstPendingSet()
@@ -219,7 +293,7 @@ final class ActiveWorkoutViewModel {
         perform {
             let added = try workouts.addExercise(exercise, to: session, alsoAddToProgram: alsoAddToProgram)
             refreshLastPerformances()
-            if let first = rows(of: added).first {
+            if let first = myRows(of: added).first {
                 focus(first)
             }
         }
@@ -253,8 +327,22 @@ final class ActiveWorkoutViewModel {
 
     // MARK: - Timer
 
-    func startSet() {
-        workouts.startSet()
+    /// Starts the user's set. Before the range minimum on a compound lift it
+    /// also warns "Short rest, expect fewer reps", without stopping anything.
+    func startSet(now: Date = .now) {
+        if let rest = timerPhase.restTimer, rest.warnsOfShortRest(at: now, isCompound: upcomingSetIsCompound) {
+            shortRestNotice = ShortRestNotice()
+        }
+        workouts.startSet(now: now)
+        if isDuo, focusedSet?.performedBy != .me, let mine = upcomingMySet {
+            focus(mine)
+        }
+    }
+
+    func clearShortRestNotice(_ notice: ShortRestNotice) {
+        if shortRestNotice == notice {
+            shortRestNotice = nil
+        }
     }
 
     func extendRest() {
@@ -277,10 +365,21 @@ final class ActiveWorkoutViewModel {
             let dayName = session.programDayName
             let summary = try workouts.finish(session)
             let nextDayName = session.programDay?.program?.nextDay?.name
+            let partnerName = summary.duoSync == nil ? nil : session.partner?.name
+            let suggestions = RestSuggestionsModel(
+                pending: restSuggestions.suggestions(after: session),
+                service: restSuggestions
+            )
             // Drop references to rows the finish removed before the view redraws.
             draft = nil
             self.session = nil
-            completedWorkout = CompletedWorkout(dayName: dayName, summary: summary, nextDayName: nextDayName)
+            completedWorkout = CompletedWorkout(
+                dayName: dayName,
+                summary: summary,
+                nextDayName: nextDayName,
+                partnerName: partnerName,
+                restSuggestions: suggestions
+            )
         } catch {
             errorAlert.show(error)
         }
@@ -304,7 +403,26 @@ final class ActiveWorkoutViewModel {
     // MARK: - Private
 
     private var mySets: [LoggedSet] {
+        exercises.flatMap { myRows(of: $0) }
+    }
+
+    private var visibleSets: [LoggedSet] {
         exercises.flatMap { rows(of: $0) }
+    }
+
+    /// The user's set about to start: the focused row if it is theirs and
+    /// planned, else their first planned row.
+    private var upcomingMySet: LoggedSet? {
+        if let focusedSet, focusedSet.performedBy == .me, !focusedSet.isCompleted {
+            return focusedSet
+        }
+        return mySets.first { !$0.isCompleted }
+    }
+
+    private var upcomingSetIsCompound: Bool {
+        guard let set = upcomingMySet else { return false }
+        let exercise = set.exercise ?? set.sessionExercise?.exercise
+        return exercise?.category.isCompound ?? false
     }
 
     private func perform(_ action: () throws -> Void) {
@@ -333,13 +451,63 @@ final class ActiveWorkoutViewModel {
         }
     }
 
+    /// After a new log, focus moves to whoever lifts next: in Duo mode the
+    /// partner after the user, the user after the partner.
+    private func focusAfterLogging(_ set: LoggedSet) {
+        switch set.performedBy {
+        case .me:
+            if isDuo, let partnerRow = pendingPartnerRow(pairedWith: set) {
+                focus(partnerRow)
+            } else {
+                focusNextPendingSet(after: set)
+            }
+        case .partner:
+            focusOrClear(nextPendingMyRow(near: set))
+        }
+    }
+
+    /// Focus for whoever's turn it now is.
+    private func focusCurrentTurn() {
+        switch turn {
+        case .partner:
+            let paired = focusedSet.flatMap { pendingPartnerRow(pairedWith: $0) }
+            if let row = paired ?? visibleSets.first(where: { $0.performedBy == .partner && !$0.isCompleted }) {
+                focus(row)
+            }
+        case .me:
+            if let row = focusedSet.flatMap({ nextPendingMyRow(near: $0) }) ?? mySets.first(where: { !$0.isCompleted }) {
+                focus(row)
+            }
+        }
+    }
+
+    /// The partner's planned row matching `set`, else their first planned
+    /// row of the same exercise.
+    private func pendingPartnerRow(pairedWith set: LoggedSet) -> LoggedSet? {
+        guard let sessionExercise = set.sessionExercise else { return nil }
+        let pending = sessionExercise.orderedSets.filter { $0.performedBy == .partner && !$0.isCompleted }
+        return pending.first { $0.setIndex == set.setIndex } ?? pending.first
+    }
+
+    /// The user's first planned row in `set`'s exercise, else anywhere.
+    private func nextPendingMyRow(near set: LoggedSet) -> LoggedSet? {
+        let sameExercise = set.sessionExercise.flatMap { sessionExercise in
+            myRows(of: sessionExercise).first { !$0.isCompleted }
+        }
+        return sameExercise ?? mySets.first { !$0.isCompleted }
+    }
+
     /// Next row of the same exercise, else the first planned row anywhere.
     private func focusNextPendingSet(after set: LoggedSet) {
         let sameExercise = set.sessionExercise.flatMap { sessionExercise in
-            rows(of: sessionExercise).first { !$0.isCompleted && $0.setIndex > set.setIndex }
+            myRows(of: sessionExercise).first { !$0.isCompleted && $0.setIndex > set.setIndex }
         }
-        if let next = sameExercise ?? mySets.first(where: { !$0.isCompleted }) {
-            focus(next)
+        focusOrClear(sameExercise ?? mySets.first { !$0.isCompleted })
+    }
+
+    private func focusOrClear(_ set: LoggedSet?) {
+        if let set {
+            focus(set)
         } else {
             draft = nil
         }

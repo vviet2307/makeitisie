@@ -2,8 +2,9 @@ import Foundation
 import MakeitisieCore
 import OSLog
 
-/// Mirrors the workout timer on the Lock Screen, in the Dynamic Island and
-/// in the rest notification, and routes Live Activity buttons back to it.
+/// Mirrors the workout timer (and in Duo mode the partner's turn) on the
+/// Lock Screen, in the Dynamic Island and in the rest notifications, and
+/// routes Live Activity buttons back to it.
 ///
 /// Every timer change goes through `WorkoutTimerStore`, whether it comes from
 /// the workout screen or from a Live Activity button, so this is the one
@@ -53,9 +54,9 @@ final class RestTimerCoordinator {
     /// alert setting changed. Does nothing before `start()`.
     func refresh() {
         guard isStarted else { return }
-        let phase = timer.phase
-        liveActivity.sync(to: content(for: phase), canStart: false)
-        notifications.sync(to: phase, unit: weightUnit, isNewRest: false)
+        let state = timer.state
+        liveActivity.sync(to: content(for: state), canStart: false)
+        notifications.sync(to: state, unit: weightUnit, isNewRest: false)
     }
 
     func notificationPermission() async -> NotificationPermission {
@@ -68,7 +69,7 @@ final class RestTimerCoordinator {
 
     // MARK: - Private
 
-    private func timerDidChange(from previous: WorkoutTimerPhase, to current: WorkoutTimerPhase) {
+    private func timerDidChange(from previous: WorkoutTimerState, to current: WorkoutTimerState) {
         let isNewRest = current.startsNewRest(after: previous)
         liveActivity.sync(to: content(for: current), canStart: isNewRest)
         notifications.sync(to: current, unit: weightUnit, isNewRest: isNewRest)
@@ -77,14 +78,14 @@ final class RestTimerCoordinator {
     /// Runs a Live Activity button and returns once iOS has the result: the
     /// app may be suspended right after.
     private func perform(_ action: RestTimerAction) async {
-        let before = timer.phase
+        let before = timer.state
         switch action {
         case .skipRest:
             workouts.skipRest()
         case .extendRest:
             workouts.extendRest()
         }
-        if timer.phase == before {
+        if timer.state == before {
             // Nothing to do, e.g. a button on an outdated activity: make the
             // Lock Screen show the real state.
             refresh()
@@ -93,8 +94,8 @@ final class RestTimerCoordinator {
         await notifications.waitForUpdates()
     }
 
-    private func content(for phase: WorkoutTimerPhase) -> RestActivityState? {
-        RestActivityState(phase: phase, unit: weightUnit)
+    private func content(for state: WorkoutTimerState) -> RestActivityState? {
+        RestActivityState(state: state, unit: weightUnit)
     }
 
     private var weightUnit: WeightUnit {

@@ -35,11 +35,43 @@ final class WorkoutSessionRepository {
     /// relationship predicates on optional to-one links are unreliable on
     /// early iOS 17 releases, and one exercise's history is small.
     func lastPerformance(of exercise: Exercise) -> LastPerformance? {
+        latestSession(in: exercise.loggedSets.filter { $0.performedBy == .me })
+    }
+
+    /// The same for a Duo partner, from the sets saved to their profile
+    /// (only when they keep a history).
+    func lastPerformance(of exercise: Exercise, by partner: Partner) -> LastPerformance? {
+        let exerciseID = exercise.persistentModelID
+        return latestSession(in: partner.loggedSets.filter {
+            $0.performedBy == .partner && $0.exercise?.persistentModelID == exerciseID
+        })
+    }
+
+    /// Rests the user took between sets of `exercise`, one array per
+    /// finished session, newest session first. Feeds rest-target
+    /// suggestions.
+    func restHistory(of exercise: Exercise) -> [[TimeInterval]] {
+        var bySession: [PersistentIdentifier: (endedAt: Date, sets: [(completedAt: Date, restBefore: TimeInterval?)])] = [:]
+        for set in exercise.loggedSets where set.performedBy == .me && !set.isWarmup {
+            guard let completedAt = set.completedAt,
+                  let session = set.sessionExercise?.session,
+                  let endedAt = session.endedAt else { continue }
+            bySession[session.persistentModelID, default: (endedAt: endedAt, sets: [])]
+                .sets.append((completedAt: completedAt, restBefore: set.restBefore))
+        }
+        return bySession.values
+            .sorted { $0.endedAt > $1.endedAt }
+            .map { RestTargetSuggestion.restsBetweenSets($0.sets) }
+    }
+
+    /// Completed working sets of the most recent finished session among
+    /// `candidates`, in set order.
+    private func latestSession(in candidates: [LoggedSet]) -> LastPerformance? {
         var latestEnd: Date?
         var latestSession: PersistentIdentifier?
         var latestSets: [LoggedSet] = []
 
-        for set in exercise.loggedSets where set.isCompleted && set.performedBy == .me && !set.isWarmup {
+        for set in candidates where set.isCompleted && !set.isWarmup {
             guard let session = set.sessionExercise?.session, let endedAt = session.endedAt else { continue }
             if session.persistentModelID == latestSession {
                 latestSets.append(set)

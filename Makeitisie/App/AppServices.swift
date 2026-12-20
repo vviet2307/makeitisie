@@ -14,13 +14,15 @@ final class AppServices {
     let programTransfer: ProgramTransferService
     let programEditing: ProgramEditingService
     let workouts: WorkoutSessionService
+    let partners: PartnerRepository
+    let restSuggestions: RestSuggestionService
     /// Live Activity, rest notification and Live Activity buttons. Inactive
     /// until `restTimer.start()`, which only the app launch calls.
     let restTimer: RestTimerCoordinator
 
-    /// - Parameter timerDefaults: Where the workout timer persists; tests pass
-    ///   an isolated suite.
-    init(context: ModelContext, timerDefaults: UserDefaults = AppGroup.userDefaults, calendar: Calendar = .current) {
+    /// - Parameter defaults: Where the workout timer and dismissed rest
+    ///   suggestions persist; tests pass an isolated suite.
+    init(context: ModelContext, defaults: UserDefaults = AppGroup.userDefaults, calendar: Calendar = .current) {
         let settings = SettingsRepository(context: context)
         let programs = ProgramRepository(context: context)
         let exercises = ExerciseRepository(context: context)
@@ -35,15 +37,22 @@ final class AppServices {
             exercises: exercises,
             settings: settings
         )
+        let sessions = WorkoutSessionRepository(context: context)
         let workouts = WorkoutSessionService(
             context: context,
-            sessions: WorkoutSessionRepository(context: context),
+            sessions: sessions,
             attendance: AttendanceRepository(context: context, calendar: calendar),
             settings: settings,
             programEditing: programEditing,
-            timer: WorkoutTimerStore(defaults: timerDefaults)
+            timer: WorkoutTimerStore(defaults: defaults)
         )
         self.workouts = workouts
+        self.partners = PartnerRepository(context: context)
+        self.restSuggestions = RestSuggestionService(
+            sessions: sessions,
+            programEditing: programEditing,
+            defaults: defaults
+        )
         self.restTimer = RestTimerCoordinator(
             workouts: workouts,
             settings: settings,

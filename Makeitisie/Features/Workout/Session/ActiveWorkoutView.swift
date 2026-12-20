@@ -13,7 +13,8 @@ struct ExercisePickerRequest: Identifiable {
 }
 
 /// The lift logging screen: elapsed time and progress, one card per exercise,
-/// and the rest timer pinned to the bottom.
+/// and the rest timer pinned to the bottom (with whose turn it is in Duo
+/// mode).
 struct ActiveWorkoutView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: ActiveWorkoutViewModel
@@ -22,6 +23,7 @@ struct ActiveWorkoutView: View {
     @State private var isReordering = false
     @State private var isConfirmingFinish = false
     @State private var isConfirmingDiscard = false
+    @State private var isChoosingPartner = false
 
     private let services: AppServices
 
@@ -66,6 +68,7 @@ struct ActiveWorkoutView: View {
             }
             .errorAlert($viewModel.errorAlert)
             .sensoryFeedback(.success, trigger: viewModel.loggedCount)
+            .sensoryFeedback(.warning, trigger: viewModel.shortRestNotice) { _, notice in notice != nil }
             .sensoryFeedback(.success, trigger: viewModel.completedWorkout?.id) { previous, current in
                 previous == nil && current != nil
             }
@@ -79,20 +82,27 @@ struct ActiveWorkoutView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
             .safeAreaInset(edge: .bottom) {
-                if viewModel.session != nil, viewModel.timerPhase != .idle {
-                    RestTimerBar(
-                        phase: viewModel.timerPhase,
-                        onStartSet: { viewModel.startSet() },
-                        onExtend: { viewModel.extendRest() },
-                        onShorten: { viewModel.shortenRest() },
-                        onDismiss: { viewModel.dismissTimer() }
-                    )
-                    .padding(.horizontal, Theme.Spacing.s)
-                    .padding(.bottom, Theme.Spacing.xs)
+                bottomBars
+            }
+            .overlay(alignment: .top) {
+                if let notice = viewModel.shortRestNotice {
+                    ShortRestToast()
+                        .padding(.top, Theme.Spacing.xs)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .task(id: notice.id) {
+                            try? await Task.sleep(for: .seconds(3))
+                            withAnimation { viewModel.clearShortRestNotice(notice) }
+                        }
                 }
             }
+            .animation(.snappy, value: viewModel.shortRestNotice)
             .sheet(item: $pickerRequest) { request in
                 picker(for: request)
+            }
+            .sheet(isPresented: $isChoosingPartner) {
+                DuoSetupView(services: services, currentPartnerID: viewModel.currentPartnerID) { partner in
+                    viewModel.startDuo(with: partner)
+                }
             }
             .sheet(isPresented: $isReordering) {
                 ReorderExercisesView(viewModel: viewModel)
@@ -100,6 +110,32 @@ struct ActiveWorkoutView: View {
             .sheet(item: $viewModel.completedWorkout, onDismiss: { dismiss() }) { completed in
                 WorkoutSummaryView(completed: completed, unit: viewModel.weightUnit)
             }
+    }
+
+    /// The Duo turn bar and the rest timer, stacked above the tab bar.
+    @ViewBuilder
+    private var bottomBars: some View {
+        if viewModel.session != nil {
+            VStack(spacing: Theme.Spacing.xs) {
+                if let partnerName = viewModel.partnerName {
+                    DuoTurnBar(partnerName: partnerName, partner: viewModel.partnerClock) {
+                        viewModel.swapTurn()
+                    }
+                }
+                if viewModel.timerPhase != .idle {
+                    RestTimerBar(
+                        phase: viewModel.timerPhase,
+                        partner: viewModel.partnerClock,
+                        onStartSet: { viewModel.startSet() },
+                        onExtend: { viewModel.extendRest() },
+                        onShorten: { viewModel.shortenRest() },
+                        onDismiss: { viewModel.dismissTimer() }
+                    )
+                }
+            }
+            .padding(.horizontal, Theme.Spacing.s)
+            .padding(.bottom, Theme.Spacing.xs)
+        }
     }
 
     @ViewBuilder
@@ -189,6 +225,25 @@ struct ActiveWorkoutView: View {
                     isReordering = true
                 } label: {
                     Label("Reorder exercises", systemImage: "arrow.up.arrow.down")
+                }
+                Divider()
+                if let partnerName = viewModel.partnerName {
+                    Button {
+                        isChoosingPartner = true
+                    } label: {
+                        Label("Change partner (\(partnerName))", systemImage: "person.2")
+                    }
+                    Button {
+                        viewModel.stopDuo()
+                    } label: {
+                        Label("Train alone", systemImage: "person")
+                    }
+                } else {
+                    Button {
+                        isChoosingPartner = true
+                    } label: {
+                        Label("Train with a partner", systemImage: "person.2")
+                    }
                 }
                 Divider()
                 Button(role: .destructive) {

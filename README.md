@@ -13,8 +13,8 @@ Built in phases; each phase is a working, testable build.
 | 1 | Project setup, data model, seed program, program JSON import/export, 3-tab shell | **Done** |
 | 2 | Lift mode: logging, set/rest timer flow, finish summary, session restore, program editor | **Done** |
 | 3 | Live Activity + Dynamic Island, notifications, App Intents buttons | **Done** |
-| 4 | Adaptive rest ranges + Duo mode | Next |
-| 5 | Progression engine (unit-tested, rest-aware) + hints | |
+| 4 | Adaptive rest ranges + Duo mode | **Done** |
+| 5 | Progression engine (unit-tested, rest-aware) + hints | Next |
 | 6 | Progress tab: attendance, streaks, exercise charts, body weight | |
 | 7 | Nutrition tab: remaining macros, quick add, saved foods, target calculator | |
 | 8 | Cardio mode, intervals, cardio Live Activity, nutrition link, cardio charts | |
@@ -76,9 +76,10 @@ What's configured:
 ### Tests
 
 - **⌘U** in Xcode runs both suites: `MakeitisieTests` (SwiftData services against an
-  in-memory store: import/export, seeding, workouts and their timer, program editing)
-  and `MakeitisieCoreTests` (domain logic, including what the Live Activity and the
-  rest alert show). Tests never start Live Activities or notifications.
+  in-memory store: import/export, seeding, workouts and their timer, program editing,
+  Duo mode, rest suggestions) and `MakeitisieCoreTests` (domain logic, including what
+  the Live Activity and the rest alerts show, rest advice and suggestions). Tests never
+  start Live Activities or notifications.
 - The core package also runs without a simulator:
   `cd Packages/MakeitisieCore && swift test`.
 
@@ -110,10 +111,11 @@ Makeitisie/
   App/            entry point, composition root (AppServices), tab shell
   Models/         SwiftData @Model types (schema V1)
   Persistence/    versioned schema, migration plan, container (App Group store)
-  Repositories/   data access: programs, exercises, sessions, attendance, settings
-  Services/       workouts + timer, Live Activity + rest alert, program editing,
-                  import/export, seeding
-  Features/       Workout (+ Session), Programs (+ Editor), Exercises, Progress,
+  Repositories/   data access: programs, exercises, sessions, partners, attendance,
+                  settings
+  Services/       workouts + Duo mode + timer, Live Activity + rest alerts, rest
+                  suggestions, program editing, import/export, seeding
+  Features/       Workout (+ Session, Duo), Programs (+ Editor), Exercises, Progress,
                   Nutrition, Settings (view + view model)
   DesignSystem/   theme tokens and shared components
 MakeitisieWidgets/ the rest timer Live Activity (Lock Screen + Dynamic Island)
@@ -214,12 +216,70 @@ docs/             program format, JSON Schema, examples
   the rest into the set, and ends when the timer closes or the workout ends. A rest you
   swipe away on the Lock Screen stays away. At launch, leftovers from a previous run
   are closed or brought up to date.
-- **Rest alert.** One local notification at the rest target ("Time for your next set ·
+- **Rest alerts.** One local notification at the rest target ("Time for your next set ·
   Bench Press · Set 2 of 3 · 80 kg × 8"), rescheduled on +15 s and removed when the
-  set starts or the timer closes. While the app is open it only plays its sound, with
+  set starts or the timer closes, plus a gentle nudge at the range maximum (see
+  Adaptive rest). While the app is open the target alert only plays its sound, with
   no banner, since the timer is on screen. Permission is asked the first time a rest
-  starts; Settings → **Rest alert** turns it off, and links to iOS Settings if
+  starts; Settings → **Rest alerts** turns both off, and links to iOS Settings if
   notifications are blocked.
+
+### Adaptive rest
+
+- **Advice under the countdown** (`RestAdvice`, tested): green "Good to go" inside the
+  range; orange "Rest is long, start your next set" past the maximum, with a light
+  warning haptic. Nothing ever blocks a set.
+- **Short rest on a compound.** Tapping **Start set** before the range minimum on a
+  compound lift shows "Short rest, expect fewer reps" for a few seconds, with a warning
+  haptic. The set starts anyway; its `restStatus` is recorded as *under*, which the
+  progression engine (Phase 5) uses to tell a rest-caused miss from a strength failure.
+- **Long-rest nudge outside the app.** A second notification fires at the range
+  maximum ("Rest is long · Start your next set: …") when the maximum is later than the
+  countdown target. While the app is open it stays silent: the timer already says it.
+- **Learned targets** (`RestTargetSuggestion`, tested). After a workout, each program
+  exercise with at least 3 sessions of history is checked. Per session, the median of
+  the rests *between* its sets (the rest before its first set includes moving stations,
+  so it is left out); then the median over the last 5 sessions. A suggestion appears
+  only when that differs from the target by 15 s or more **and** at least three
+  quarters of those sessions sit 15 s or more on the same side. The value is rounded to
+  15 s and kept inside the exercise's range: "You usually rest 3:20 on Squat. Set
+  target to 3:15?" in the finish summary, with **Set 3:15** and **Dismiss**.
+- **Never silent.** Accepting changes the program slot's target (the range stays).
+  Dismissing remembers that exact suggestion (exercise, current target, suggested
+  value), so it returns only if your habit moves to a different value or the target
+  changes. Dismissals live in `UserDefaults` rather than SwiftData: they are small
+  preferences, and keeping them out of the model avoids a schema migration.
+- **Finish summary** shows "Rested in range: 83 % · 10 of 12 sets", counting your sets
+  that had a measured rest.
+
+### Duo mode
+
+- **Turn it on** from the workout's **⋯** menu → **Train with a partner**: pick a
+  partner or add one (a name only). **Save Alex's progress** links their sets to their
+  own profile; you can change it later by swiping the partner in the list.
+- **Their rows sit next to yours**, in purple, with their own weight and reps (same
+  steppers, same one-tap logging). They are pre-filled from the partner's own history
+  when they keep one, otherwise from your planned rows. Your weight changes carry over
+  only to your rows, theirs only to theirs.
+- **Turns.** The bar above the timer shows whose turn it is (**You** / **Alex**, with
+  their set clock) and one big **Swap** button. Logging your set starts your rest *and*
+  their set at the same moment, and moves focus to their row; logging theirs hands the
+  turn back and focuses your next set. Your rest is therefore their set plus the
+  hand-over, measured for real from your last log to your next set.
+- **Sync.** If they finish before your minimum rest, the timer says "Wait 0:40 more".
+  If they are still lifting past your maximum, it says "Alex, time to wrap up your set",
+  and outside the app the long-rest notification becomes "Alex, time to wrap up". Both
+  cases are logged: your next set's `restBefore` / `restStatus`, and each partner set's
+  completion time, which the summary turns into "Alex finished early: once · ran long:
+  twice" (`DuoSyncTally`).
+- **Your numbers stay yours.** Partner sets never feed your pre-fill, rest data,
+  summary totals, rest suggestions or (from Phase 5) progression; tests cover this.
+- **Lock Screen.** In Duo mode the Live Activity header says whose turn it is, and the
+  second line reads "Alex's set · 0:42" while they lift, or "Your rest · 1:15 / 2:00"
+  on your turn.
+- **Turning it off** (**⋯** → **Train alone**) deletes the partner's planned rows and
+  keeps the sets they logged. Adding a set in Duo mode adds one for each of you;
+  removing one of yours also removes their matching planned row.
 
 ### Program import/export
 
@@ -228,6 +288,51 @@ See [docs/PROGRAM_FORMAT.md](docs/PROGRAM_FORMAT.md). Programs → Import accept
 only on confirmation. A program's Export menu shares a `.json` file or copies the JSON.
 **Copy AI prompt** puts a description of the format on the clipboard, ready to paste
 into an AI assistant along with your goals.
+
+## Testing Phase 4
+
+All of this works in the simulator; haptics need an iPhone.
+
+1. **Rest advice.** Log a set and wait: the timer turns green with **Good to go**
+   inside the range, then orange with "Rest is long, start your next set" past the
+   maximum (on Bench Press, 4:00). Tip: open Programs → the program → Bench Press and set
+   the rest range to 0:15–0:30 to test faster.
+2. **Long-rest notification.** Log a set, go to the Home Screen and wait past the
+   range maximum: after "Time for your next set" at the target, a second notification
+   "Rest is long" arrives at the maximum. With the app open, neither shows a banner.
+3. **Short rest.** Log a Bench Press set, then tap **Start set** right away: "Short
+   rest, expect fewer reps" appears at the top for 3 s and the set starts anyway. Do the
+   same on an isolation exercise (e.g. Dumbbell Curl): no warning. After logging, the
+   row shows the rest in red.
+4. **Rested in range.** Finish a workout with several sets: the summary shows
+   **Rested in range** as a percentage and a count.
+5. **Rest suggestion.** Do 3 workouts of the same day resting about 3:20 between Bench
+   Press sets (tap **Start set** at 3:20; to go faster, set the range to 0:15–1:00 with
+   a 0:30 target and rest 0:50 instead). After the third, the summary offers
+   "You usually rest … Set target to …?". **Dismiss** it: it doesn't come back after
+   the next workout. Then change the target in the program editor: it can come back.
+   **Accept** another one: the program editor shows the new target, inside the range.
+6. **Duo on.** Start a workout → **⋯** → **Train with a partner** → type "Alex", keep
+   **Save Alex's progress** on → **Add and train together**. Purple "Alex" rows appear
+   next to yours, and the turn bar shows **You** with **Swap to Alex**.
+7. **Hand-over.** Log your set: the bar switches to **Alex** with a running clock, the
+   focus jumps to Alex's row, and your rest timer starts at the same moment. Change
+   Alex's weight and log: the turn comes back to you and focus moves to your next set.
+8. **Wait.** Do step 7 quickly (Alex logs within a few seconds): the timer says "Wait
+   m:ss more" until your minimum rest.
+9. **Nudge.** Log your set and let Alex's set run past your maximum: the timer says
+   "Alex, time to wrap up your set"; with the app in the background the notification
+   reads "Alex, time to wrap up".
+10. **Lock Screen.** Lock the phone during step 7: the Live Activity says **ALEX'S
+    TURN** and "Alex's set · 0:12". After Alex logs, it says **YOUR TURN** and "Your
+    rest · 1:15 / 3:00".
+11. **Swap.** Tap the big **Swap** button: the turn changes without logging anything.
+12. **Separate numbers.** Finish: the totals count only your sets, and the **Duo**
+    section shows how often Alex finished early or ran long. Start the same day again
+    and turn on Duo with Alex: Alex's rows are pre-filled from Alex's last workout, and
+    yours from yours.
+13. **Duo off.** **⋯** → **Train alone**: Alex's planned rows disappear, logged ones
+    stay. Relaunch the app mid-workout in Duo mode: rows, turn and clocks come back.
 
 ## Testing Phase 3
 
@@ -261,7 +366,7 @@ A simulator shows most of this (pick an iPhone 15 or later for the Dynamic Islan
    Live Activity and cancel the pending notification.
 10. **In the app.** Stay on the workout screen through a rest: at the target you feel a
     haptic and hear the alert sound (no banner). **−15 s** shortens the countdown.
-11. **Settings.** Workout → Settings → **Rest timer** → turn **Rest alert** off: rests
+11. **Settings.** Workout → Settings → **Rest timer** → turn **Rest alerts** off: rests
     show on the Lock Screen but no notification or sound fires. If you denied
     permission in step 1, Settings shows **Allow notifications in iOS Settings**.
 

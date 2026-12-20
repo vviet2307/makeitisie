@@ -35,6 +35,8 @@ enum Theme {
         /// Fill behind stepper buttons and other controls placed on cards.
         static let controlBackground = Color(.tertiarySystemFill)
         static let completed = Color.green
+        /// Duo mode: the partner's rows, turn and buttons.
+        static let partner = Color.purple
     }
 }
 

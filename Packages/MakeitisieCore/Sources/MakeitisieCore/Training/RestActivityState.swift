@@ -23,6 +23,12 @@ public struct RestActivityState: Codable, Hashable, Sendable {
     public var canExtend: Bool
     /// The exercise's rest range, for the green zone; `nil` in a set.
     public var range: RestRange?
+    /// Duo mode: the partner's name; `nil` when training alone. Optional so
+    /// content saved before Duo mode still decodes.
+    public var partnerName: String?
+    /// Duo mode: when the partner's current set started; `nil` on the user's
+    /// turn.
+    public var partnerSetStartedAt: Date?
 
     public init(
         mode: Mode,
@@ -31,7 +37,9 @@ public struct RestActivityState: Codable, Hashable, Sendable {
         exerciseName: String?,
         setDescription: String?,
         canExtend: Bool,
-        range: RestRange?
+        range: RestRange?,
+        partnerName: String? = nil,
+        partnerSetStartedAt: Date? = nil
     ) {
         self.mode = mode
         self.startedAt = startedAt
@@ -40,10 +48,12 @@ public struct RestActivityState: Codable, Hashable, Sendable {
         self.setDescription = setDescription
         self.canExtend = canExtend
         self.range = range
+        self.partnerName = partnerName
+        self.partnerSetStartedAt = partnerName == nil ? nil : partnerSetStartedAt
     }
 
     /// `nil` when the timer is idle, meaning no Live Activity.
-    public init?(phase: WorkoutTimerPhase, unit: WeightUnit, locale: Locale = .current) {
+    public init?(phase: WorkoutTimerPhase, partner: PartnerClock? = nil, unit: WeightUnit, locale: Locale = .current) {
         switch phase {
         case .idle:
             return nil
@@ -55,7 +65,9 @@ public struct RestActivityState: Codable, Hashable, Sendable {
                 exerciseName: rest.exerciseName,
                 setDescription: rest.nextSet?.description(unit: unit, locale: locale),
                 canExtend: rest.canExtend,
-                range: rest.range
+                range: rest.range,
+                partnerName: partner?.name,
+                partnerSetStartedAt: partner?.setStartedAt
             )
         case let .inSet(set):
             self.init(
@@ -65,9 +77,46 @@ public struct RestActivityState: Codable, Hashable, Sendable {
                 exerciseName: set.exerciseName,
                 setDescription: set.plan?.description(unit: unit, locale: locale),
                 canExtend: false,
-                range: nil
+                range: nil,
+                partnerName: partner?.name,
+                partnerSetStartedAt: partner?.setStartedAt
             )
         }
+    }
+
+    /// `nil` when the user's timer is idle, meaning no Live Activity.
+    public init?(state: WorkoutTimerState, unit: WeightUnit, locale: Locale = .current) {
+        self.init(phase: state.phase, partner: state.partner, unit: unit, locale: locale)
+    }
+
+    // MARK: Duo mode
+
+    public var isDuo: Bool { partnerName != nil }
+
+    /// Whose turn it is in Duo mode; `nil` when training alone.
+    public var turn: Performer? {
+        guard isDuo else { return nil }
+        return partnerSetStartedAt == nil ? .me : .partner
+    }
+
+    /// "Alex's turn" / "Your turn"; `nil` when training alone.
+    public var turnTitle: String? {
+        switch turn {
+        case .partner: partnerName.map { "\($0)'s turn" }
+        case .me: "Your turn"
+        case nil: nil
+        }
+    }
+
+    /// "Alex's set", shown with the partner's set clock while they lift.
+    public var partnerSetTitle: String? {
+        guard turn == .partner, let partnerName else { return nil }
+        return "\(partnerName)'s set"
+    }
+
+    /// "2:00": the rest target, shown as "Your rest · 1:15 / 2:00".
+    public var targetClock: String {
+        DurationFormatting.clock(countdown.upperBound.timeIntervalSince(startedAt))
     }
 
     /// The rest countdown, never inverted, so it is always safe to pass to

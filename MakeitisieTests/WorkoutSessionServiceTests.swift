@@ -17,7 +17,7 @@ struct WorkoutSessionServiceTests {
     init() throws {
         container = try PersistenceController.makeContainer(inMemory: true)
         timerDefaults = try #require(UserDefaults(suiteName: "WorkoutSessionServiceTests.\(UUID().uuidString)"))
-        services = AppServices(context: container.mainContext, timerDefaults: timerDefaults)
+        services = AppServices(context: container.mainContext, defaults: timerDefaults)
         try services.seedIfNeeded()
     }
 
@@ -148,7 +148,8 @@ struct WorkoutSessionServiceTests {
         #expect(rows.map(\.weightKg) == [60, 60, 60])
         #expect(rows.map(\.targetReps) == [10, 9, 8])
 
-        let last = try #require(workouts.lastPerformance(of: try #require(bench.exercise)))
+        let exercise = try #require(bench.exercise)
+        let last = try #require(workouts.lastPerformance(of: exercise))
         #expect(last.date == at(3_600))
         #expect(last.sets.map(\.reps) == [10, 9, 8])
     }
@@ -282,7 +283,7 @@ struct WorkoutSessionServiceTests {
         let row = try #require(session.orderedExercises.first?.orderedSets.first)
         try workouts.log(row, weightKg: 50, reps: 8, rir: nil, now: at(60))
 
-        let relaunched = AppServices(context: ModelContext(container), timerDefaults: timerDefaults)
+        let relaunched = AppServices(context: ModelContext(container), defaults: timerDefaults)
         let restored = try #require(try relaunched.workouts.activeSession())
         #expect(restored.sets.filter(\.isCompleted).count == 1)
         #expect(restored.sets.count == session.sets.count)
@@ -371,7 +372,7 @@ struct WorkoutSessionServiceTests {
         #expect(workouts.timer.phase.setStartedAt == at(200))
     }
 
-    @Test("Every timer change is reported with the phase before it")
+    @Test("Every timer change is reported with the state before it")
     func timerChangesAreReported() throws {
         let recorder = TimerChangeRecorder()
         workouts.timer.onChange = { previous, current in
@@ -394,9 +395,9 @@ struct WorkoutSessionServiceTests {
 
 @MainActor
 private final class TimerChangeRecorder {
-    private(set) var changes: [(previous: WorkoutTimerPhase, current: WorkoutTimerPhase)] = []
+    private(set) var changes: [(previous: WorkoutTimerState, current: WorkoutTimerState)] = []
 
-    func record(_ previous: WorkoutTimerPhase, _ current: WorkoutTimerPhase) {
+    func record(_ previous: WorkoutTimerState, _ current: WorkoutTimerState) {
         changes.append((previous, current))
     }
 }

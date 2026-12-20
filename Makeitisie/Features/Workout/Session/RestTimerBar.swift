@@ -3,10 +3,14 @@ import SwiftUI
 
 /// Pinned above the tab bar during a workout. While resting it counts down to
 /// the target and then up, coloured by where the rest sits in the
-/// exercise's range; "Start set" ends the rest and times the set. Reaching
-/// the target plays a haptic, and the rest alert's sound when alerts are on.
+/// exercise's range, with advice under it ("Rest is long, start your next
+/// set"; in Duo mode "Wait 0:40 more" or a nudge for the partner). "Start
+/// set" ends the rest and times the set. Reaching the target plays a haptic,
+/// and the rest alert's sound when alerts are on.
 struct RestTimerBar: View {
     let phase: WorkoutTimerPhase
+    /// Duo mode's partner clock; `nil` when training alone.
+    let partner: PartnerClock?
     let onStartSet: () -> Void
     let onExtend: () -> Void
     let onShorten: () -> Void
@@ -21,6 +25,7 @@ struct RestTimerBar: View {
                 TimelineView(.periodic(from: rest.startedAt, by: 1)) { context in
                     RestCountdownView(
                         rest: rest,
+                        partner: partner,
                         now: context.date,
                         onStartSet: onStartSet,
                         onExtend: onExtend,
@@ -40,6 +45,7 @@ struct RestTimerBar: View {
 
 private struct RestCountdownView: View {
     let rest: RestTimer
+    let partner: PartnerClock?
     let now: Date
     let onStartSet: () -> Void
     let onExtend: () -> Void
@@ -49,6 +55,7 @@ private struct RestCountdownView: View {
     var body: some View {
         let status = rest.status(at: now)
         let isPastTarget = rest.isPastTarget(at: now)
+        let advice = RestAdvice(rest: rest, partner: partner, at: now)
         VStack(spacing: Theme.Spacing.xs) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -60,10 +67,18 @@ private struct RestCountdownView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                    Text("Range \(rest.range.formatted)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+                    if let message = advice.message, advice != .goodToGo {
+                        Text(message)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(advice.color)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("Range \(rest.range.formatted)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
                 }
                 Spacer()
                 Text(rest.remaining(at: now).countdownClock)
@@ -112,6 +127,10 @@ private struct RestCountdownView: View {
         .sensoryFeedback(.impact(weight: .light), trigger: status) { previous, current in
             previous == .under && current == .inRange
         }
+        // The gentle nudge when the rest passes the range maximum.
+        .sensoryFeedback(.warning, trigger: status) { previous, current in
+            previous == .inRange && current == .over
+        }
     }
 }
 
@@ -141,6 +160,17 @@ private struct SetInProgressView: View {
             .buttonStyle(.bordered)
             .controlSize(.large)
             .accessibilityLabel("Close timer")
+        }
+    }
+}
+
+private extension RestAdvice {
+    var color: Color {
+        switch self {
+        case .waitMore: Theme.Palette.restUnder
+        case .restIsLong, .nudgePartner: Theme.Palette.restOver
+        case .goodToGo: Theme.Palette.restInRange
+        case .recovering, .partnerLifting: .secondary
         }
     }
 }

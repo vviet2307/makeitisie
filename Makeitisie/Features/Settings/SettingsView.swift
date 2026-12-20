@@ -54,7 +54,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle("Rest alert", isOn: $viewModel.restAlertsEnabled)
+                Toggle("Rest alerts", isOn: $viewModel.restAlertsEnabled)
                     .frame(minHeight: Theme.Size.minimumTapTarget)
                 if viewModel.isRestAlertBlocked {
                     Button {
@@ -67,7 +67,7 @@ struct SettingsView: View {
             } header: {
                 Text("Rest timer")
             } footer: {
-                Text("Notifies you when the rest target is reached, even with the phone locked. The Lock Screen and Dynamic Island timer can be turned off in iOS Settings › Makeitisie › Live Activities.")
+                Text("Notifies you when the rest target is reached, and gently again if the rest runs past the range maximum, even with the phone locked. The Lock Screen and Dynamic Island timer can be turned off in iOS Settings › Makeitisie › Live Activities.")
             }
 
             Section("About") {

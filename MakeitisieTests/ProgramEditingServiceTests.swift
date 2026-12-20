@@ -14,7 +14,7 @@ struct ProgramEditingServiceTests {
     init() throws {
         container = try PersistenceController.makeContainer(inMemory: true)
         let defaults = try #require(UserDefaults(suiteName: "ProgramEditingServiceTests.\(UUID().uuidString)"))
-        services = AppServices(context: container.mainContext, timerDefaults: defaults)
+        services = AppServices(context: container.mainContext, defaults: defaults)
         try services.seedIfNeeded()
     }
 

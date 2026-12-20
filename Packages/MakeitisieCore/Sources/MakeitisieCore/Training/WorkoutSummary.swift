@@ -6,10 +6,33 @@ public struct WorkoutSummary: Equatable, Sendable {
     public struct ExerciseInput: Equatable, Sendable {
         public var name: String
         public var sets: [PerformedSet]
+        /// Where each measured rest before these sets landed in the range.
+        /// Sets without a measured rest (the first of the workout, after a
+        /// break) have no entry.
+        public var restStatuses: [RestStatus]
 
-        public init(name: String, sets: [PerformedSet]) {
+        public init(name: String, sets: [PerformedSet], restStatuses: [RestStatus] = []) {
             self.name = name
             self.sets = sets
+            self.restStatuses = restStatuses
+        }
+    }
+
+    /// "Rested in range: 83 % (10 of 12 sets)"
+    public struct RestShare: Equatable, Sendable {
+        public var inRange: Int
+        /// Sets with a measured rest; always greater than zero.
+        public var measured: Int
+
+        public init(inRange: Int, measured: Int) {
+            self.inRange = inRange
+            self.measured = measured
+        }
+
+        /// Whole percent, 0–100.
+        public var percent: Int {
+            guard measured > 0 else { return 0 }
+            return Int((Double(inRange) / Double(measured) * 100).rounded())
         }
     }
 
@@ -29,8 +52,18 @@ public struct WorkoutSummary: Equatable, Sendable {
     public var volumeKg: Double
     /// Exercises with at least one completed set, in workout order.
     public var exercises: [ExerciseLine]
+    /// Share of sets rested inside their range; `nil` when no rest was
+    /// measured.
+    public var restedInRange: RestShare?
+    /// Duo mode only: how the partner's sets lined up with the user's rest.
+    public var duoSync: DuoSyncTally?
 
-    public static func make(exercises: [ExerciseInput], startedAt: Date, endedAt: Date) -> WorkoutSummary {
+    public static func make(
+        exercises: [ExerciseInput],
+        startedAt: Date,
+        endedAt: Date,
+        duoSync: DuoSyncTally? = nil
+    ) -> WorkoutSummary {
         let lines = exercises
             .filter { !$0.sets.isEmpty }
             .map { input in
@@ -47,8 +80,15 @@ public struct WorkoutSummary: Equatable, Sendable {
             completedSets: lines.reduce(0) { $0 + $1.completedSets },
             totalReps: lines.reduce(0) { $0 + $1.totalReps },
             volumeKg: lines.reduce(0) { $0 + $1.volumeKg },
-            exercises: lines
+            exercises: lines,
+            restedInRange: restShare(of: exercises.flatMap(\.restStatuses)),
+            duoSync: duoSync
         )
+    }
+
+    static func restShare(of statuses: [RestStatus]) -> RestShare? {
+        guard !statuses.isEmpty else { return nil }
+        return RestShare(inRange: statuses.filter { $0 == .inRange }.count, measured: statuses.count)
     }
 
     static func volume(of set: PerformedSet) -> Double {

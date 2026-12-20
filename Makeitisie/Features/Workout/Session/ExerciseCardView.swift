@@ -2,7 +2,8 @@ import MakeitisieCore
 import SwiftUI
 
 /// One exercise in the active workout: plan, last performance, and its set
-/// rows. The focused row expands into the logging editor.
+/// rows (in Duo mode the partner's next to the user's). The focused row
+/// expands into the logging editor.
 struct ExerciseCardView: View {
     let sessionExercise: SessionExercise
     let viewModel: ActiveWorkoutViewModel
@@ -12,7 +13,7 @@ struct ExerciseCardView: View {
     var body: some View {
         let rows = viewModel.rows(of: sessionExercise)
         VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-            header(setCount: rows.count)
+            header(setCount: viewModel.myRows(of: sessionExercise).count)
 
             if let last = viewModel.lastPerformanceText(for: sessionExercise) {
                 Label(last, systemImage: "clock.arrow.circlepath")
@@ -77,22 +78,33 @@ struct ExerciseCardView: View {
     }
 }
 
-/// A collapsed set row. Tap to edit (or log) it.
+/// A collapsed set row. Tap to edit (or log) it. Partner rows carry the
+/// partner's name and colour.
 struct SetRowView: View {
     let set: LoggedSet
     let viewModel: ActiveWorkoutViewModel
     let onSelect: () -> Void
 
     var body: some View {
+        let partnerName = viewModel.performerName(of: set)
         Button(action: onSelect) {
             HStack(spacing: Theme.Spacing.s) {
                 Text("\(set.setIndex + 1)")
                     .font(.headline)
                     .monospacedDigit()
                     .frame(width: 30, height: 30)
-                    .background(Theme.Palette.controlBackground, in: Circle())
+                    .background(
+                        partnerName == nil ? Theme.Palette.controlBackground : Theme.Palette.partner.opacity(0.25),
+                        in: Circle()
+                    )
 
                 VStack(alignment: .leading, spacing: 2) {
+                    if let partnerName {
+                        Text(partnerName)
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Theme.Palette.partner)
+                            .lineLimit(1)
+                    }
                     Text(valueText)
                         .font(.body.weight(set.isCompleted ? .semibold : .regular))
                         .monospacedDigit()
@@ -123,7 +135,7 @@ struct SetRowView: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Set \(set.setIndex + 1), \(valueText), \(set.isCompleted ? "logged" : "planned")")
+        .accessibilityLabel("\(partnerName.map { "\($0)'s set" } ?? "Set") \(set.setIndex + 1), \(valueText), \(set.isCompleted ? "logged" : "planned")")
         .accessibilityHint(set.isCompleted ? "Edit this set" : "Select to log this set")
     }
 
@@ -142,10 +154,12 @@ struct FocusedSetEditor: View {
 
     var body: some View {
         if let draft = viewModel.draft {
+            let partnerName = viewModel.performerName(of: set)
             VStack(spacing: Theme.Spacing.s) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Set \(set.setIndex + 1)")
+                    Text(partnerName.map { "\($0) · Set \(set.setIndex + 1)" } ?? "Set \(set.setIndex + 1)")
                         .font(.headline)
+                        .foregroundStyle(partnerName == nil ? Color.primary : Theme.Palette.partner)
                     Text("Target \(sessionExercise.repRange.formatted) reps")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -207,15 +221,21 @@ struct FocusedSetEditor: View {
                 Button {
                     viewModel.logFocusedSet()
                 } label: {
-                    Label(set.isCompleted ? "Save changes" : "Log set", systemImage: "checkmark")
+                    Label(logTitle(partnerName: partnerName), systemImage: "checkmark")
                 }
                 .buttonStyle(.primary)
             }
             .padding(Theme.Spacing.s)
             .overlay {
                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .strokeBorder(Color.accentColor, lineWidth: 2)
+                    .strokeBorder(partnerName == nil ? Color.accentColor : Theme.Palette.partner, lineWidth: 2)
             }
         }
+    }
+
+    /// "Log set", "Log Alex's set" or "Save changes".
+    private func logTitle(partnerName: String?) -> String {
+        if set.isCompleted { return "Save changes" }
+        return partnerName.map { "Log \($0)'s set" } ?? "Log set"
     }
 }

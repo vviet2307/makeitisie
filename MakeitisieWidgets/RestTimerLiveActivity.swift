@@ -4,7 +4,9 @@ import MakeitisieCore
 import SwiftUI
 import WidgetKit
 
-/// The rest timer on the Lock Screen and in the Dynamic Island.
+/// The rest timer on the Lock Screen and in the Dynamic Island. In Duo mode
+/// it also says whose turn it is: "Alex's set · 0:42" while the partner
+/// lifts, "Your rest · 1:15 / 2:00" once it is the user's turn.
 ///
 /// Every clock is drawn from dates with `Text(timerInterval:)`,
 /// `Text(_:style: .timer)` and `ProgressView(timerInterval:)`, so iOS keeps it
@@ -81,15 +83,16 @@ struct RestTimerLook {
 
     var header: String {
         switch state.mode {
-        case .resting: isRestOver ? "Rest over" : "Rest"
+        case .resting: state.turnTitle ?? (isRestOver ? "Rest over" : "Rest")
         case .inSet: "Set in progress"
         }
     }
 
-    /// Pause for a rest, dumbbell for a set.
+    /// Pause for a rest, dumbbell for a set, two people while the partner
+    /// lifts.
     var symbol: String {
         switch state.mode {
-        case .resting: "pause.fill"
+        case .resting: state.turn == .partner ? "person.2.fill" : "pause.fill"
         case .inSet: "dumbbell.fill"
         }
     }
@@ -136,7 +139,8 @@ struct RestHeaderLabel: View {
     }
 }
 
-/// Exercise name and "Set 2 of 3 · 80 kg × 8".
+/// Exercise name and "Set 2 of 3 · 80 kg × 8"; in a Duo rest, the turn
+/// line instead of the set.
 struct RestSetInfo: View {
     let state: RestActivityState
     let alignment: HorizontalAlignment
@@ -146,14 +150,32 @@ struct RestSetInfo: View {
             Text(state.exerciseName ?? "Next set")
                 .font(.headline)
                 .foregroundStyle(.white)
-            if let setDescription = state.setDescription {
-                Text(setDescription)
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.7))
-                    .monospacedDigit()
+            Group {
+                if state.isDuo, state.mode == .resting {
+                    DuoTurnLine(state: state)
+                } else if let setDescription = state.setDescription {
+                    Text(setDescription)
+                }
             }
+            .font(.footnote)
+            .foregroundStyle(.white.opacity(0.7))
+            .monospacedDigit()
         }
         .lineLimit(1)
+    }
+}
+
+/// "Alex's set · 0:42" while the partner lifts, else "Your rest · 1:15 /
+/// 2:00". Both clocks count up on their own.
+struct DuoTurnLine: View {
+    let state: RestActivityState
+
+    var body: some View {
+        if let title = state.partnerSetTitle, let partnerStart = state.partnerSetStartedAt {
+            Text("\(title) · \(Text(partnerStart, style: .timer))")
+        } else {
+            Text("Your rest · \(Text(state.startedAt, style: .timer)) / \(state.targetClock)")
+        }
     }
 }
 
@@ -280,6 +302,34 @@ private extension RestActivityState {
         )
     }
 
+    static var previewDuoPartnerLifting: RestActivityState {
+        RestActivityState(
+            mode: .resting,
+            startedAt: .now.addingTimeInterval(-42),
+            targetEnd: .now.addingTimeInterval(78),
+            exerciseName: "Barbell Squat",
+            setDescription: "Set 3 of 4 · 100 kg × 5",
+            canExtend: true,
+            range: RestRange(min: 120, target: 120, max: 180),
+            partnerName: "Alex",
+            partnerSetStartedAt: .now.addingTimeInterval(-42)
+        )
+    }
+
+    static var previewDuoMyTurn: RestActivityState {
+        RestActivityState(
+            mode: .resting,
+            startedAt: .now.addingTimeInterval(-75),
+            targetEnd: .now.addingTimeInterval(45),
+            exerciseName: "Barbell Squat",
+            setDescription: "Set 3 of 4 · 100 kg × 5",
+            canExtend: true,
+            range: RestRange(min: 90, target: 120, max: 180),
+            partnerName: "Alex",
+            partnerSetStartedAt: nil
+        )
+    }
+
     static var previewInSet: RestActivityState {
         RestActivityState(
             mode: .inSet,
@@ -299,6 +349,8 @@ private extension RestActivityState {
     RestActivityState.previewResting
     RestActivityState.previewRestOver
     RestActivityState.previewInSet
+    RestActivityState.previewDuoPartnerLifting
+    RestActivityState.previewDuoMyTurn
 }
 
 #Preview("Expanded", as: .dynamicIsland(.expanded), using: RestActivityAttributes()) {
@@ -306,6 +358,7 @@ private extension RestActivityState {
 } contentStates: {
     RestActivityState.previewResting
     RestActivityState.previewInSet
+    RestActivityState.previewDuoPartnerLifting
 }
 
 #Preview("Compact", as: .dynamicIsland(.compact), using: RestActivityAttributes()) {
