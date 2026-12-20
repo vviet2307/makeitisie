@@ -1,3 +1,4 @@
+import MakeitisieCore
 import SwiftUI
 
 /// Design tokens. Dark-first, high contrast, generous spacing, big targets.
@@ -31,5 +32,28 @@ enum Theme {
         static let restInRange = Color.green
         static let restOver = Color.orange
         static let restUnder = Color.red
+        /// Fill behind stepper buttons and other controls placed on cards.
+        static let controlBackground = Color(.tertiarySystemFill)
+        static let completed = Color.green
+    }
+}
+
+extension RestStatus {
+    /// Red before the minimum, green in range, orange past the maximum.
+    var color: Color {
+        switch self {
+        case .under: Theme.Palette.restUnder
+        case .inRange: Theme.Palette.restInRange
+        case .over: Theme.Palette.restOver
+        }
+    }
+
+    /// Shown on the rest timer.
+    var timerLabel: String {
+        switch self {
+        case .under: "Recovering"
+        case .inRange: "Good to go"
+        case .over: "Long rest"
+        }
     }
 }

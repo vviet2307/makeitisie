@@ -11,8 +11,8 @@ Built in phases; each phase is a working, testable build.
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Project setup, data model, seed program, program JSON import/export, 3-tab shell | **Done** |
-| 2 | Lift mode: logging, set/rest timer flow, finish summary, session restore, program editor | Next |
-| 3 | Live Activity + Dynamic Island, notifications, App Intents buttons | |
+| 2 | Lift mode: logging, set/rest timer flow, finish summary, session restore, program editor | **Done** |
+| 3 | Live Activity + Dynamic Island, notifications, App Intents buttons | Next |
 | 4 | Adaptive rest ranges + Duo mode | |
 | 5 | Progression engine (unit-tested, rest-aware) + hints | |
 | 6 | Progress tab: attendance, streaks, exercise charts, body weight | |
@@ -66,8 +66,9 @@ setup steps for that target come with that phase.
 
 ### Tests
 
-- **⌘U** in Xcode runs both suites: `MakeitisieTests` (SwiftData import/export and
-  seeding against an in-memory store) and `MakeitisieCoreTests` (domain logic).
+- **⌘U** in Xcode runs both suites: `MakeitisieTests` (SwiftData services against an
+  in-memory store: import/export, seeding, workouts, program editing) and
+  `MakeitisieCoreTests` (domain logic).
 - The core package also runs without a simulator:
   `cd Packages/MakeitisieCore && swift test`.
 
@@ -98,9 +99,10 @@ Makeitisie/
   App/            entry point, composition root (AppServices), tab shell
   Models/         SwiftData @Model types (schema V1)
   Persistence/    versioned schema, migration plan, container (App Group store)
-  Repositories/   data access: programs, exercises, settings
-  Services/       program import/export, seeding
-  Features/       Workout, Programs, Progress, Nutrition, Settings (view + view model)
+  Repositories/   data access: programs, exercises, sessions, attendance, settings
+  Services/       workouts + timer, program editing, import/export, seeding
+  Features/       Workout (+ Session), Programs (+ Editor), Exercises, Progress,
+                  Nutrition, Settings (view + view model)
   DesignSystem/   theme tokens and shared components
 Shared/           code shared with the widget extension (App Group id)
 Packages/MakeitisieCore/  domain logic + tests, no UI or persistence imports
@@ -140,6 +142,39 @@ docs/             program format, JSON Schema, examples
   planned days.
 - **A store that can't be opened shows an error screen** instead of crashing, and is
   never deleted automatically.
+- **Every change is one atomic save.** Services wrap each operation in
+  `ModelContext.saveChanges`, which rolls everything back if any step fails, so "swap
+  in this workout *and* the program" can't half-apply.
+
+### Lift mode
+
+- **One focused set at a time.** It shows big steppers (weight, reps), optional RIR and
+  **Log set**. Rows are pre-filled from the last finished workout, so a set that went
+  as planned is one tap. Logging moves focus to the next set; tap any row to edit it.
+- **Weight steps on the display unit's grid** (`WeightStepper`): + on 135 lb gives
+  140 lb even though kg is stored. Changing the weight while logging carries it forward
+  to the next planned rows that still had the old weight.
+- **Rest is measured, not just timed.** Each logged set stores `restBefore` and
+  `restStatus` (under / in range / over the exercise's range). If you tap **Start set**
+  the rest end and set length are exact; otherwise the set length is estimated at
+  4 s per rep (15–90 s). Gaps under 10 s (several sets logged at once) or over 15 min
+  (a break) aren't recorded as rest, so they can't skew later rest suggestions.
+- **The rest timer is derived from stored dates**, kept in the App Group defaults
+  (`WorkoutTimerStore`), so it survives the app being killed and the Live Activity can
+  read it in Phase 3. It counts down to the target, then up; red before the minimum,
+  green in range, orange past the maximum. **+15 s** moves the countdown, not the range.
+- **Workout vs program changes.** Swap, add, remove and reorder change only the current
+  workout unless you turn on the "also change the program" option. Swapped-in planned
+  rows are re-filled from the new exercise's history; sets already logged keep the
+  exercise they were done with.
+- **Finishing** drops unlogged rows and untouched exercises, moves the program to the
+  day after the one trained (so "Train another day" keeps the rotation sensible), and
+  marks the day as a lift day for attendance. A workout with nothing logged can only
+  be discarded.
+- **Program editor.** Rename, add, reorder and delete days; add, remove, reorder and
+  replace exercises; edit sets, reps, rest range and load increment. It uses the same
+  limits as import, so an edited program always exports. A day's focus follows its
+  exercises unless it was customised (e.g. by an imported file).
 
 ### Program import/export
 
@@ -148,6 +183,46 @@ See [docs/PROGRAM_FORMAT.md](docs/PROGRAM_FORMAT.md). Programs → Import accept
 only on confirmation. A program's Export menu shares a `.json` file or copies the JSON.
 **Copy AI prompt** puts a description of the format on the clipboard, ready to paste
 into an AI assistant along with your goals.
+
+## Testing Phase 2
+
+Start from a fresh install, or delete the app first, so the seed program is on Day 1.
+
+1. **Start.** Workout tab → **Start workout**. Upper A opens with a running clock,
+   0/18 sets, and the first set of Barbell Bench Press expanded.
+2. **Log with steppers.** Tap + on Weight a few times (hold to repeat), set reps, tap
+   **Log set**. You feel a success haptic, the row collapses with a green check, and
+   focus jumps to set 2, which now has the same weight.
+3. **Rest timer.** The bar at the bottom counts down from 3:00, red (*Recovering*)
+   until 2:00, then green (*Good to go*); past 3:00 it counts up (+0:05); past 4:00 it
+   turns orange. Try **+15 s** and the ✕.
+4. **Measured rest.** Wait about 2:30, tap **Start set**, wait ~30 s, log set 2. The
+   row shows the rest you took (≈ 2:30) in green. Log set 3 immediately: no rest is
+   shown (logged too quickly to count).
+5. **Edit and undo.** Tap a logged row → change reps → **Save changes**. Use the row's
+   ⋯ → **Undo log**, and ⋯ → **Remove set**. **Add set** under the card adds a row.
+6. **Swap.** Card ⋯ → **Swap exercise** → pick *Incline Dumbbell Press*: the card
+   shows "Swapped". Repeat with **Also swap it in the program** on, then check
+   Programs → the program → Upper A.
+7. **Add, remove, reorder.** Toolbar ⋯ → **Add exercise** → search "curl" or create a
+   new one. Card ⋯ → **Remove exercise**. Toolbar ⋯ → **Reorder exercises**.
+8. **Restore.** Log a set so the rest timer runs, then force-quit the app and reopen
+   it. The workout reopens with the same sets and the timer still counting correctly.
+9. **Finish.** **Finish workout** → the dialog says how many unlogged sets are dropped
+   → the summary shows duration, sets, reps, volume and each exercise's best set.
+   **Done** returns to the Workout tab, now on **Day 2 / 4 · Lower A**.
+10. **Next time.** Train Upper A again (**Train another day** → Upper A): bench rows
+    are pre-filled with last time's weights and reps, and the card shows
+    "Last · <date>: …".
+11. **Discard.** Start a workout, toolbar ⋯ → **Discard workout**: nothing is saved
+    and the program stays on the same day.
+12. **Program editor.** Workout tab → **Edit program** (or a program → **Edit**):
+    rename the program, add a day, drag days, open a day, add/reorder/delete
+    exercises, open an exercise and change sets, reps, rest (15 s steps) and the
+    increment. Deleting the last day or the program's last exercise is refused.
+    Export the program afterwards: the JSON reflects your edits.
+
+Nothing in Phase 2 needs a real device, but haptics only play on an iPhone.
 
 ## Testing Phase 1
 

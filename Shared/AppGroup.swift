@@ -12,4 +12,10 @@ enum AppGroup {
     static var containerURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)
     }
+
+    /// Defaults shared with the widget extension; falls back to the app's own
+    /// defaults if the suite cannot be created.
+    static var userDefaults: UserDefaults {
+        UserDefaults(suiteName: identifier) ?? .standard
+    }
 }

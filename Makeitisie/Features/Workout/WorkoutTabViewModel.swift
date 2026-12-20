@@ -16,6 +16,10 @@ struct TodayPlan: Equatable {
         var setsAndReps: String { "\(targetSets) × \(repRange.formatted)" }
     }
 
+    let program: Program
+    let day: ProgramDay
+    /// The program's other days, for "Train another day".
+    let otherDays: [ProgramDay]
     let programName: String
     let dayName: String
     /// 1-based position in the rotation.
@@ -33,6 +37,14 @@ struct TodayPlan: Equatable {
     }
 }
 
+/// The unfinished workout, shown with a Resume button.
+struct WorkoutInProgress: Equatable {
+    let dayName: String
+    let startedAt: Date
+    let completedSets: Int
+    let totalSets: Int
+}
+
 @MainActor
 @Observable
 final class WorkoutTabViewModel {
@@ -40,20 +52,39 @@ final class WorkoutTabViewModel {
         case loading
         case noActiveProgram
         case emptyProgram(name: String)
+        case inProgress(WorkoutInProgress)
         case ready(TodayPlan)
         case failed(String)
     }
 
     private(set) var liftState: LiftState = .loading
+    var errorAlert = ErrorAlert()
+
+    /// Set once per launch when an interrupted workout is found, so the app
+    /// reopens it instead of showing the overview.
+    private var hasCheckedForRestore = false
+    private var shouldOpenRestoredWorkout = false
 
     private let programs: ProgramRepository
+    private let workouts: WorkoutSessionService
 
-    init(programs: ProgramRepository) {
-        self.programs = programs
+    init(services: AppServices) {
+        self.programs = services.programs
+        self.workouts = services.workouts
     }
 
     func load() {
         do {
+            if let session = try workouts.activeSession() {
+                liftState = .inProgress(Self.makeInProgress(from: session))
+                if !hasCheckedForRestore {
+                    shouldOpenRestoredWorkout = true
+                }
+                hasCheckedForRestore = true
+                return
+            }
+            hasCheckedForRestore = true
+
             guard let program = try programs.activeProgram() else {
                 liftState = .noActiveProgram
                 return
@@ -66,6 +97,34 @@ final class WorkoutTabViewModel {
         } catch {
             liftState = .failed(error.localizedDescription)
         }
+    }
+
+    /// `true` once after launch when an interrupted workout should be reopened.
+    func consumeRestoreRequest() -> Bool {
+        defer { shouldOpenRestoredWorkout = false }
+        return shouldOpenRestoredWorkout
+    }
+
+    /// - Returns: `true` when the workout was created and should be opened.
+    func startWorkout(_ day: ProgramDay) -> Bool {
+        do {
+            try workouts.start(day: day)
+            load()
+            return true
+        } catch {
+            errorAlert.show(error)
+            return false
+        }
+    }
+
+    private static func makeInProgress(from session: WorkoutSession) -> WorkoutInProgress {
+        let sets = session.sets.filter { $0.performedBy == .me }
+        return WorkoutInProgress(
+            dayName: session.programDayName.isEmpty ? "Workout" : session.programDayName,
+            startedAt: session.startedAt ?? session.date,
+            completedSets: sets.filter(\.isCompleted).count,
+            totalSets: sets.count
+        )
     }
 
     private static func makePlan(for program: Program) -> TodayPlan? {
@@ -86,6 +145,9 @@ final class WorkoutTabViewModel {
             )
         }
         return TodayPlan(
+            program: program,
+            day: day,
+            otherDays: days.filter { $0.persistentModelID != day.persistentModelID },
             programName: program.name,
             dayName: day.name,
             dayNumber: index + 1,

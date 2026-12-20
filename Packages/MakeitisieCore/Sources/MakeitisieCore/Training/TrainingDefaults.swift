@@ -37,6 +37,20 @@ public struct TrainingDefaults: Equatable, Sendable {
         lowerBodyCompoundIncrementKg: 5
     )
 
+    /// Sets for an exercise added without a plan (during a workout or in the
+    /// program editor).
+    public static let defaultSetCount = 3
+
+    /// Rep range for an exercise added without a plan: heavier categories
+    /// train lower in the hypertrophy range.
+    public static func repRange(for category: ExerciseCategory) -> RepRange {
+        switch category {
+        case .heavyCompound: RepRange(min: 6, max: 10)
+        case .accessoryCompound: RepRange(min: 8, max: 12)
+        case .isolation: RepRange(min: 10, max: 15)
+        }
+    }
+
     public func restRange(for category: ExerciseCategory) -> RestRange {
         switch category {
         case .heavyCompound: heavyCompoundRest

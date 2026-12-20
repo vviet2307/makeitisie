@@ -1,8 +1,8 @@
 import MakeitisieCore
 import SwiftUI
 
-/// Read-only view of a program's days and exercises, with export and
-/// activation. Program editing arrives with Lift mode.
+/// A program's days and exercises, with activation, export and a link to the
+/// editor.
 struct ProgramDetailView: View {
     @State private var viewModel: ProgramDetailViewModel
 
@@ -50,6 +50,11 @@ struct ProgramDetailView: View {
         .navigationTitle(program.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: ProgramEditorDestination(program: program)) {
+                    Label("Edit", systemImage: "pencil")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 if let exportFile = viewModel.exportFile {
                     Menu {

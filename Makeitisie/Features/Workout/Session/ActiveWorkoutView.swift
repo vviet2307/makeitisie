@@ -1,0 +1,289 @@
+import MakeitisieCore
+import SwiftUI
+
+/// Opens the exercise picker to add an exercise or swap one.
+struct ExercisePickerRequest: Identifiable {
+    enum Kind {
+        case add
+        case swap(SessionExercise)
+    }
+
+    let id = UUID()
+    let kind: Kind
+}
+
+/// The lift logging screen: elapsed time and progress, one card per exercise,
+/// and the rest timer pinned to the bottom.
+struct ActiveWorkoutView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var viewModel: ActiveWorkoutViewModel
+    @State private var pickerRequest: ExercisePickerRequest?
+    @State private var removal = PresentedItem<SessionExercise>()
+    @State private var isReordering = false
+    @State private var isConfirmingFinish = false
+    @State private var isConfirmingDiscard = false
+
+    private let services: AppServices
+
+    init(services: AppServices) {
+        self.services = services
+        _viewModel = State(initialValue: ActiveWorkoutViewModel(services: services))
+    }
+
+    var body: some View {
+        screen
+            .confirmationDialog(
+                "Remove exercise?",
+                isPresented: $removal.isPresented,
+                titleVisibility: .visible,
+                presenting: removal.item
+            ) { sessionExercise in
+                Button("Remove from this workout", role: .destructive) {
+                    viewModel.remove(sessionExercise, alsoRemoveFromProgram: false)
+                }
+                if sessionExercise.plannedExercise != nil {
+                    Button("Remove from the program too", role: .destructive) {
+                        viewModel.remove(sessionExercise, alsoRemoveFromProgram: true)
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("Sets logged for this exercise in this workout are deleted too.")
+            }
+            .confirmationDialog("Finish workout?", isPresented: $isConfirmingFinish, titleVisibility: .visible) {
+                Button("Finish workout") { viewModel.finish() }
+                Button("Keep training", role: .cancel) {}
+            } message: {
+                Text(finishMessage)
+            }
+            .confirmationDialog("Discard workout?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+                Button("Discard workout", role: .destructive) {
+                    if viewModel.discard() { dismiss() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Everything logged in this workout is deleted. The program stays on this day.")
+            }
+            .errorAlert($viewModel.errorAlert)
+            .sensoryFeedback(.success, trigger: viewModel.loggedCount)
+            .sensoryFeedback(.success, trigger: viewModel.completedWorkout?.id) { previous, current in
+                previous == nil && current != nil
+            }
+            .onAppear { viewModel.load() }
+    }
+
+    private var screen: some View {
+        content
+            .background(Theme.Palette.screenBackground)
+            .navigationTitle(viewModel.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbarContent }
+            .safeAreaInset(edge: .bottom) {
+                if viewModel.session != nil, viewModel.timerPhase != .idle {
+                    RestTimerBar(
+                        phase: viewModel.timerPhase,
+                        onStartSet: { viewModel.startSet() },
+                        onExtend: { viewModel.extendRest() },
+                        onDismiss: { viewModel.dismissTimer() }
+                    )
+                    .padding(.horizontal, Theme.Spacing.s)
+                    .padding(.bottom, Theme.Spacing.xs)
+                }
+            }
+            .sheet(item: $pickerRequest) { request in
+                picker(for: request)
+            }
+            .sheet(isPresented: $isReordering) {
+                ReorderExercisesView(viewModel: viewModel)
+            }
+            .sheet(item: $viewModel.completedWorkout, onDismiss: { dismiss() }) { completed in
+                WorkoutSummaryView(completed: completed, unit: viewModel.weightUnit)
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch viewModel.loadState {
+        case .loading:
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .noSession:
+            ContentUnavailableView(
+                "No workout in progress",
+                systemImage: "dumbbell",
+                description: Text("Start a workout from the Workout tab.")
+            )
+        case let .failed(message):
+            ContentUnavailableView(
+                "Couldn't load the workout",
+                systemImage: "exclamationmark.triangle",
+                description: Text(message)
+            )
+        case .active:
+            if let session = viewModel.session {
+                workoutList(session)
+            } else {
+                // Finished: the summary sheet is on screen.
+                Color.clear
+            }
+        }
+    }
+
+    private func workoutList(_ session: WorkoutSession) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                    WorkoutHeaderView(
+                        session: session,
+                        completedSets: viewModel.completedSetCount,
+                        totalSets: viewModel.totalSetCount
+                    )
+
+                    ForEach(viewModel.exercises) { sessionExercise in
+                        ExerciseCardView(
+                            sessionExercise: sessionExercise,
+                            viewModel: viewModel,
+                            onSwap: { pickerRequest = ExercisePickerRequest(kind: .swap(sessionExercise)) },
+                            onRemove: { removal.present(sessionExercise) }
+                        )
+                    }
+
+                    Button {
+                        pickerRequest = ExercisePickerRequest(kind: .add)
+                    } label: {
+                        Label("Add exercise", systemImage: "plus")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: Theme.Size.minimumTapTarget)
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button("Finish workout") {
+                        isConfirmingFinish = true
+                    }
+                    .buttonStyle(.primary)
+                    .disabled(viewModel.completedSetCount == 0)
+                }
+                .padding(.horizontal, Theme.Spacing.m)
+                .padding(.bottom, Theme.Spacing.xl)
+            }
+            .onChange(of: viewModel.draft?.setID) { _, focusedID in
+                guard let focusedID else { return }
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    proxy.scrollTo(focusedID)
+                }
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Button {
+                    pickerRequest = ExercisePickerRequest(kind: .add)
+                } label: {
+                    Label("Add exercise", systemImage: "plus")
+                }
+                Button {
+                    isReordering = true
+                } label: {
+                    Label("Reorder exercises", systemImage: "arrow.up.arrow.down")
+                }
+                Divider()
+                Button(role: .destructive) {
+                    isConfirmingDiscard = true
+                } label: {
+                    Label("Discard workout", systemImage: "trash")
+                }
+            } label: {
+                Label("Workout options", systemImage: "ellipsis.circle")
+            }
+            .disabled(viewModel.session == nil)
+        }
+    }
+
+    @ViewBuilder
+    private func picker(for request: ExercisePickerRequest) -> some View {
+        switch request.kind {
+        case .add:
+            ExercisePickerView(
+                services: services,
+                title: "Add exercise",
+                programToggleTitle: viewModel.hasProgramDay ? "Also add to the program" : nil
+            ) { selection in
+                viewModel.addExercise(selection.exercise, alsoAddToProgram: selection.alsoUpdateProgram)
+            }
+        case let .swap(sessionExercise):
+            ExercisePickerView(
+                services: services,
+                title: "Swap \(sessionExercise.exercise?.name ?? "exercise")",
+                programToggleTitle: sessionExercise.plannedExercise != nil ? "Also swap it in the program" : nil
+            ) { selection in
+                viewModel.swap(sessionExercise, with: selection.exercise, alsoUpdateProgram: selection.alsoUpdateProgram)
+            }
+        }
+    }
+
+    private var finishMessage: String {
+        let pending = viewModel.pendingSetCount
+        switch pending {
+        case 0: return "All planned sets are logged."
+        case 1: return "1 planned set wasn't logged and will be dropped."
+        default: return "\(pending) planned sets weren't logged and will be dropped."
+        }
+    }
+}
+
+private struct WorkoutHeaderView: View {
+    let session: WorkoutSession
+    let completedSets: Int
+    let totalSets: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    if !session.programName.isEmpty {
+                        Text(session.programName)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .textCase(.uppercase)
+                    }
+                    if let startedAt = session.startedAt {
+                        Text(startedAt, style: .timer)
+                            .font(.largeTitle.bold())
+                            .monospacedDigit()
+                            .accessibilityLabel("Elapsed time")
+                    }
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("\(completedSets)/\(totalSets)")
+                        .font(.title2.bold())
+                        .monospacedDigit()
+                    Text("sets")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            ProgressView(value: Double(completedSets), total: Double(max(totalSets, 1)))
+                .tint(Theme.Palette.completed)
+        }
+        .padding(.top, Theme.Spacing.xs)
+    }
+}
+
+#if DEBUG
+#Preview {
+    let preview = PreviewEnvironment.make()
+    if let day = try? preview.services.programs.activeProgram()?.nextDay {
+        _ = try? preview.services.workouts.start(day: day)
+    }
+    return NavigationStack {
+        ActiveWorkoutView(services: preview.services)
+    }
+    .environment(preview.services)
+    .preferredColorScheme(.dark)
+}
+#endif
