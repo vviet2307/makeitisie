@@ -1,7 +1,8 @@
 import MakeitisieCore
 import SwiftUI
 
-/// Tab 1. Lift and Cardio share one screen, switched by a segmented control.
+/// Tab 1. Lift and Cardio share one screen, switched by a segmented control
+/// that remembers the last mode.
 struct WorkoutTabView: View {
     enum Mode: String, CaseIterable, Identifiable {
         case lift = "Lift"
@@ -14,17 +15,25 @@ struct WorkoutTabView: View {
         case programs
         case settings
         case activeWorkout
+        case activeCardio
     }
 
     private let services: AppServices
     @State private var viewModel: WorkoutTabViewModel
-    @State private var mode: Mode = .lift
+    @State private var cardioViewModel: CardioHomeViewModel
+    @AppStorage("workoutTab.mode") private var mode: Mode = .lift
     @State private var path = NavigationPath()
     @State private var isShowingProgressionInfo = false
+    /// The type whose start sheet is open.
+    @State private var startingCardioType: CardioType?
+    /// Set by the start sheet; the live screen opens once the sheet is gone.
+    @State private var didStartCardio = false
+    @State private var isLoggingPastCardio = false
 
     init(services: AppServices) {
         self.services = services
         _viewModel = State(initialValue: WorkoutTabViewModel(services: services))
+        _cardioViewModel = State(initialValue: CardioHomeViewModel(services: services))
     }
 
     var body: some View {
@@ -53,7 +62,13 @@ struct WorkoutTabView: View {
                             onDismissDeload: { withAnimation { viewModel.dismissDeloadWeek() } }
                         )
                     case .cardio:
-                        CardioOverviewView()
+                        CardioHomeView(
+                            viewModel: cardioViewModel,
+                            isLiftInProgress: isLiftInProgress,
+                            onChoose: { type in startingCardioType = type },
+                            onStartAgain: { startCardioAgain() },
+                            onLogPast: { isLoggingPastCardio = true }
+                        )
                     }
                 }
                 .padding(.horizontal, Theme.Spacing.m)
@@ -79,6 +94,8 @@ struct WorkoutTabView: View {
                     SettingsView(services: services)
                 case .activeWorkout:
                     ActiveWorkoutView(services: services)
+                case .activeCardio:
+                    LiveCardioView(services: services)
                 }
             }
             .navigationDestination(for: ProgramEditorDestination.self) { destination in
@@ -88,13 +105,51 @@ struct WorkoutTabView: View {
             .sheet(isPresented: $isShowingProgressionInfo) {
                 ProgressionInfoView()
             }
+            .sheet(item: $startingCardioType, onDismiss: { openStartedCardio() }) { type in
+                CardioStartSheet(type: type, cardio: services.cardio) {
+                    didStartCardio = true
+                }
+            }
+            .sheet(isPresented: $isLoggingPastCardio) {
+                CardioFinishSheet(mode: .past, services: services) {
+                    cardioViewModel.load()
+                }
+            }
             .onAppear {
                 viewModel.load()
+                cardioViewModel.load()
                 if viewModel.consumeRestoreRequest() {
+                    mode = .lift
                     path.append(Route.activeWorkout)
+                } else if cardioViewModel.consumeRestoreRequest() {
+                    mode = .cardio
+                    path.append(Route.activeCardio)
                 }
             }
         }
+    }
+
+    private var isLiftInProgress: Bool {
+        if case .inProgress = viewModel.liftState { true } else { false }
+    }
+
+    /// One tap: the last type again, unless the HIIT notice needs a look.
+    private func startCardioAgain() {
+        switch cardioViewModel.startAgain() {
+        case .started:
+            path.append(Route.activeCardio)
+        case let .needsReview(type):
+            startingCardioType = type
+        case .failed:
+            break
+        }
+    }
+
+    private func openStartedCardio() {
+        guard didStartCardio else { return }
+        didStartCardio = false
+        cardioViewModel.load()
+        path.append(Route.activeCardio)
     }
 }
 
@@ -287,17 +342,6 @@ private struct PlannedExerciseCard: View {
         }
         .card()
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// Cardio mode placeholder until the cardio phase lands.
-private struct CardioOverviewView: View {
-    var body: some View {
-        ContentUnavailableView(
-            "Cardio",
-            systemImage: "figure.walk",
-            description: Text("Weekly cardio minutes, steps and live cardio sessions will appear here.")
-        )
     }
 }
 

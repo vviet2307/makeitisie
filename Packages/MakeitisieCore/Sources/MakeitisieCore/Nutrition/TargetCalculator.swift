@@ -134,6 +134,17 @@ public enum TargetCalculator {
         }
     }
 
+    /// BMR × activity factor, rounded to 10 kcal.
+    public static func maintenanceKcal(
+        weightKg: Double,
+        heightCm: Double,
+        age: Int,
+        sex: BiologicalSex,
+        activityLevel: ActivityLevel
+    ) -> Int {
+        roundedToTen(bmr(weightKg: weightKg, heightCm: heightCm, age: age, sex: sex) * activityLevel.multiplier)
+    }
+
     public static func bmi(weightKg: Double, heightCm: Double) -> Double {
         let meters = heightCm / 100
         guard meters > 0 else { return 0 }

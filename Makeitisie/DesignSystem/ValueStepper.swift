@@ -54,6 +54,57 @@ struct ValueStepper: View {
     }
 }
 
+/// A `ValueStepper` for a value that can be left out: an "Add …" button
+/// until there is a value, then the stepper with a Remove button.
+struct OptionalValueStepper: View {
+    let title: String
+    /// Defaults to "Add speed" for the title "Speed".
+    var addTitle: String?
+    /// `nil` while the value is left out.
+    let valueText: String?
+    var caption: String?
+    let canDecrement: Bool
+    let canIncrement: Bool
+    let onAdd: () -> Void
+    let onRemove: () -> Void
+    let onDecrement: () -> Void
+    let onIncrement: () -> Void
+
+    var body: some View {
+        if let valueText {
+            VStack(spacing: 0) {
+                ValueStepper(
+                    title: title,
+                    valueText: valueText,
+                    caption: caption,
+                    canDecrement: canDecrement,
+                    canIncrement: canIncrement,
+                    onDecrement: onDecrement,
+                    onIncrement: onIncrement
+                )
+                Button(action: onRemove) {
+                    Text("Remove")
+                        .font(.footnote.weight(.semibold))
+                        .frame(minWidth: Theme.Size.minimumTapTarget, minHeight: Theme.Size.minimumTapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Remove \(title)")
+            }
+        } else {
+            Button(action: onAdd) {
+                Label(addTitle ?? "Add \(title.lowercased())", systemImage: "plus.circle.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: Theme.Size.minimumTapTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.tint)
+        }
+    }
+}
+
 private struct StepperButton: View {
     let systemImage: String
     let isEnabled: Bool

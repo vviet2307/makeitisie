@@ -50,6 +50,7 @@ enum AppLaunch {
             // launched the app, in the background.
             services.restTimer.start()
             services.proteinReminder.start()
+            services.cardioCoordinator.start()
             return .ready(container, services, settings)
         } catch {
             logger.fault("Could not open the data store: \(error.localizedDescription, privacy: .public)")

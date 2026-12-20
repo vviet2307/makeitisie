@@ -26,6 +26,11 @@ final class AppServices {
     /// The evening protein reminder. Inactive until `start()`, which only
     /// the app launch calls.
     let proteinReminder: ProteinReminderScheduler
+    /// Cardio sessions, their history and calorie estimates.
+    let cardio: CardioService
+    /// The cardio Live Activity and interval cues. Inactive until `start()`,
+    /// which only the app launch calls.
+    let cardioCoordinator: CardioCoordinator
     /// Live Activity, rest notification and Live Activity buttons. Inactive
     /// until `restTimer.start()`, which only the app launch calls.
     let restTimer: RestTimerCoordinator
@@ -50,6 +55,7 @@ final class AppServices {
         )
         let sessions = WorkoutSessionRepository(context: context)
         let attendance = AttendanceRepository(context: context, calendar: calendar)
+        let cardioSessions = CardioRepository(context: context, calendar: calendar)
         let progression = ProgressionService(sessions: sessions, defaults: defaults)
         let workouts = WorkoutSessionService(
             context: context,
@@ -58,7 +64,8 @@ final class AppServices {
             settings: settings,
             programEditing: programEditing,
             progression: progression,
-            timer: WorkoutTimerStore(defaults: defaults)
+            timer: WorkoutTimerStore(defaults: defaults),
+            cardioSessions: cardioSessions
         )
         self.progression = progression
         self.workouts = workouts
@@ -70,10 +77,23 @@ final class AppServices {
             repository: NutritionRepository(context: context, calendar: calendar),
             settings: settings,
             bodyWeight: bodyWeight,
+            cardio: cardioSessions,
             calendar: calendar
         )
         self.nutrition = nutrition
         self.proteinReminder = ProteinReminderScheduler(nutrition: nutrition, settings: settings, calendar: calendar)
+        let cardio = CardioService(
+            context: context,
+            repository: cardioSessions,
+            workouts: sessions,
+            attendance: attendance,
+            settings: settings,
+            bodyWeight: bodyWeight,
+            nutrition: nutrition,
+            calendar: calendar
+        )
+        self.cardio = cardio
+        self.cardioCoordinator = CardioCoordinator(cardio: cardio, settings: settings)
         self.partners = PartnerRepository(context: context)
         self.restSuggestions = RestSuggestionService(
             sessions: sessions,

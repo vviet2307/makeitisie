@@ -11,9 +11,13 @@ struct NutritionDay {
     let eaten: Macros
     /// `nil` until targets are set.
     let targets: MacroTargets?
+    /// Estimated calories burned in cardio sessions that started that day.
+    let cardioKcal: Int
+    /// The share of cardio calories added to the calorie target.
+    let addBack: CardioKcalAddBack
 
     var budget: MacroBudget? {
-        targets.map { MacroBudget(targets: $0, eaten: eaten) }
+        targets.map { MacroBudget(targets: $0, eaten: eaten, cardioKcal: cardioKcal, addBack: addBack) }
     }
 }
 
@@ -43,6 +47,7 @@ final class NutritionService {
     private let repository: NutritionRepository
     private let settings: SettingsRepository
     private let bodyWeight: any BodyWeightSource
+    private let cardio: CardioRepository
     private let calendar: Calendar
 
     init(
@@ -50,12 +55,14 @@ final class NutritionService {
         repository: NutritionRepository,
         settings: SettingsRepository,
         bodyWeight: any BodyWeightSource,
+        cardio: CardioRepository,
         calendar: Calendar = .current
     ) {
         self.context = context
         self.repository = repository
         self.settings = settings
         self.bodyWeight = bodyWeight
+        self.cardio = cardio
         self.calendar = calendar
     }
 
@@ -63,12 +70,36 @@ final class NutritionService {
 
     func day(_ date: Date) throws -> NutritionDay {
         let entries = try repository.entries(on: date)
+        let cardioRecords = try cardio.finishedSessions(on: date).compactMap(\.record)
         return NutritionDay(
             date: calendar.startOfDay(for: date),
             entries: entries,
             eaten: entries.reduce(Macros.zero) { $0 + $1.macros },
-            targets: try targets(on: date)
+            targets: try targets(on: date),
+            cardioKcal: CardioStats.kcal(on: date, from: cardioRecords, calendar: calendar),
+            addBack: try settings.current().cardioKcalAddBack
         )
+    }
+
+    /// Eating under maintenance on `date`: calculator targets always are;
+    /// manual ones when they sit under the profile's maintenance (lightly
+    /// active) and height, sex, age and a weigh-in are known.
+    func isInDeficit(on date: Date) throws -> Bool {
+        guard let version = try repository.targets(on: date) else { return false }
+        guard version.isManual else { return (version.deficitKcal ?? 0) > 0 }
+        let profile = try settings.current()
+        guard let height = profile.heightCm, let sex = profile.sex, let birthYear = profile.birthYear,
+              let weight = try latestBodyWeight() else { return false }
+        let age = calendar.component(.year, from: date) - birthYear
+        guard TargetCalculator.ageRange.contains(age) else { return false }
+        let maintenance = TargetCalculator.maintenanceKcal(
+            weightKg: weight,
+            heightCm: height,
+            age: age,
+            sex: sex,
+            activityLevel: .lightlyActive
+        )
+        return version.kcal < maintenance
     }
 
     func targets(on date: Date) throws -> MacroTargets? {

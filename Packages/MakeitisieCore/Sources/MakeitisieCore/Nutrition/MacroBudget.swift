@@ -64,18 +64,32 @@ public struct MacroTargets: Equatable, Sendable {
 }
 
 /// One day's intake against its targets: "1,240 kcal left", "85 g protein to
-/// go", "22 g fat left".
+/// go", "22 g fat left". Cardio calories are an estimate kept apart; only the
+/// chosen share of them is added to the calorie target.
 public struct MacroBudget: Equatable, Sendable {
     public var targets: MacroTargets
     public var eaten: Macros
+    /// Estimated calories burned in cardio that day.
+    public var cardioKcal: Int
+    public var addBack: CardioKcalAddBack
 
-    public init(targets: MacroTargets, eaten: Macros) {
+    public init(targets: MacroTargets, eaten: Macros, cardioKcal: Int = 0, addBack: CardioKcalAddBack = .off) {
         self.targets = targets
         self.eaten = eaten
+        self.cardioKcal = Swift.max(0, cardioKcal)
+        self.addBack = addBack
     }
 
+    /// The share of cardio calories added to the target.
+    public var addedBackKcal: Int {
+        addBack.addedKcal(of: cardioKcal)
+    }
+
+    /// The calorie target plus any cardio added back.
+    public var kcalAllowance: Int { targets.kcal + addedBackKcal }
+
     /// Negative when over.
-    public var kcalLeft: Int { targets.kcal - eaten.kcal }
+    public var kcalLeft: Int { kcalAllowance - eaten.kcal }
     public var isOverCalories: Bool { kcalLeft < 0 }
 
     /// Whole grams still needed; 0 once the goal is hit.
@@ -89,7 +103,7 @@ public struct MacroBudget: Equatable, Sendable {
     public var isOverFat: Bool { fatLeft < 0 }
 
     /// Share of each target used, 0…1, for the ring and bars.
-    public var kcalProgress: Double { Self.progress(Double(eaten.kcal), of: Double(targets.kcal)) }
+    public var kcalProgress: Double { Self.progress(Double(eaten.kcal), of: Double(kcalAllowance)) }
     public var proteinProgress: Double { Self.progress(eaten.proteinG, of: Double(targets.proteinG)) }
     public var fatProgress: Double { Self.progress(eaten.fatG, of: Double(targets.fatG)) }
 

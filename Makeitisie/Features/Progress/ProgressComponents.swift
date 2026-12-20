@@ -78,6 +78,8 @@ struct ChartReadout: View {
     let value: String
     let date: Date
     var detail: String?
+    /// "Week of", before the date.
+    var datePrefix: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -90,7 +92,7 @@ struct ChartReadout: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-            Text(date, format: .dateTime.day().month(.abbreviated).year())
+            Text(dateText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -101,6 +103,11 @@ struct ChartReadout: View {
             RoundedRectangle(cornerRadius: Theme.Radius.tag, style: .continuous)
                 .strokeBorder(Color(.separator), lineWidth: 0.5)
         )
+    }
+
+    private var dateText: String {
+        let formatted = date.formatted(.dateTime.day().month(.abbreviated).year())
+        return datePrefix.map { "\($0) \(formatted)" } ?? formatted
     }
 }
 

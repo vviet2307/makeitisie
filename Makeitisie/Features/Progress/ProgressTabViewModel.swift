@@ -2,8 +2,8 @@ import Foundation
 import MakeitisieCore
 import Observation
 
-/// The Progress tab: attendance calendar and stats, trained exercises and
-/// the body-weight card.
+/// The Progress tab: attendance calendar and stats, trained exercises, the
+/// body-weight card and the cardio card.
 @MainActor
 @Observable
 final class ProgressTabViewModel {
@@ -14,6 +14,9 @@ final class ProgressTabViewModel {
     private(set) var exercises: [TrainedExercise] = []
     private(set) var bodyWeight = BodyWeightTrend.make(samples: [])
     private(set) var weightUnit: WeightUnit = .kg
+    /// The last 12 weeks of cardio, oldest first.
+    private(set) var cardioWeeks: [CardioWeek] = []
+    private(set) var cardioTargetMinutes = 150
     private(set) var canShowPreviousMonth = false
     private(set) var canShowNextMonth = false
     /// Bumped after each saved mark, for a success haptic.
@@ -28,12 +31,14 @@ final class ProgressTabViewModel {
     private var today = Date.now
 
     private let progress: ProgressService
+    private let cardio: CardioService
     private let bodyWeightSource: any BodyWeightSource
     private let settings: SettingsRepository
     private let calendar: Calendar
 
     init(services: AppServices, calendar: Calendar = .current) {
         self.progress = services.progress
+        self.cardio = services.cardio
         self.bodyWeightSource = services.bodyWeight
         self.settings = services.settings
         self.calendar = calendar
@@ -52,6 +57,8 @@ final class ProgressTabViewModel {
             week = attendance.week(containing: now)
             exercises = try progress.trainedExercises()
             bodyWeight = BodyWeightTrend.make(samples: try bodyWeightSource.samples(), calendar: calendar)
+            cardioWeeks = CardioStats.weeks(try cardio.records(), endingAt: now, count: CardioStats.chartWeeks, calendar: calendar)
+            cardioTargetMinutes = current.weeklyCardioTargetMinutes
             showMonth(containing: displayedMonth ?? now)
         } catch {
             errorAlert.show(error)
@@ -97,6 +104,11 @@ final class ProgressTabViewModel {
         } catch {
             errorAlert.show(error)
         }
+    }
+
+    /// Cardio minutes a week over the last 12 weeks, rounded.
+    var cardioAverageMinutes: Int {
+        CardioStats.averageMinutes(cardioWeeks)
     }
 
     /// The latest weigh-in, to pre-fill the log sheet.

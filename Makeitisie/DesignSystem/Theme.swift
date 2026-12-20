@@ -61,6 +61,9 @@ enum Theme {
         static let macroMeter = chartSeries
         static let macroOver = Color.orange
         static let macroGoalHit = Color.green
+        /// Interval phases, always shown with the phase's name and icon.
+        static let cardioWork = Color.orange
+        static let cardioRest = Color.green
     }
 
     enum Chart {

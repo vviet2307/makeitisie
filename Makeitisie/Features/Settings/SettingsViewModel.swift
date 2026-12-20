@@ -10,6 +10,8 @@ import Observation
 @Observable
 final class SettingsViewModel {
     static let weeklyGymTargetRange = 1...7
+    static let weeklyCardioTargetRange = 10...600
+    static let weeklyCardioTargetStep = 10
 
     private(set) var settings: UserSettings?
     /// iOS notification permission; `nil` until loaded.
@@ -87,6 +89,21 @@ final class SettingsViewModel {
         set {
             let clamped = min(max(newValue, Self.weeklyGymTargetRange.lowerBound), Self.weeklyGymTargetRange.upperBound)
             update { $0.weeklyGymTarget = clamped }
+        }
+    }
+
+    /// The share of cardio calories added to the day's calorie target.
+    var cardioKcalAddBack: CardioKcalAddBack {
+        get { settings?.cardioKcalAddBack ?? .off }
+        set { update { $0.cardioKcalAddBack = newValue } }
+    }
+
+    /// Minutes of cardio a week the Cardio screen measures against.
+    var weeklyCardioTargetMinutes: Int {
+        get { settings?.weeklyCardioTargetMinutes ?? 150 }
+        set {
+            let clamped = min(max(newValue, Self.weeklyCardioTargetRange.lowerBound), Self.weeklyCardioTargetRange.upperBound)
+            update { $0.weeklyCardioTargetMinutes = clamped }
         }
     }
 

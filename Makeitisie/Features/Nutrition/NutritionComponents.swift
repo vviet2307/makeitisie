@@ -195,21 +195,39 @@ struct NutritionWarningLabel: View {
     }
 }
 
-/// Placeholder until cardio sessions are logged.
-struct CardioBurnNote: View {
+/// Calories burned in cardio that day, kept apart from the target unless
+/// a share is added back in Settings.
+struct CardioBurnRow: View {
+    let cardioKcal: Int
+    let addBack: CardioKcalAddBack
+
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Cardio")
+                Text(cardioKcal > 0 ? "Cardio ≈ \(cardioKcal.formatted()) kcal burned" : "No cardio on this day")
                     .font(.subheadline.weight(.semibold))
-                Text("Calories burned in cardio will show here, kept apart from your budget.")
+                    .monospacedDigit()
+                Text(detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         } icon: {
             Image(systemName: "flame")
                 .foregroundStyle(.secondary)
         }
+        .padding(.vertical, Theme.Spacing.xxs)
         .accessibilityElement(children: .combine)
+    }
+
+    private var detail: String {
+        guard cardioKcal > 0 else {
+            return "Cardio calories show here, kept apart from your calorie target."
+        }
+        let added = addBack.addedKcal(of: cardioKcal)
+        guard added > 0 else {
+            return "Not added to your calorie target. \(CardioFormat.accuracyNote)"
+        }
+        return "\(addBack.displayName) added back: +\(added.formatted()) kcal to the target. Protein stays the same. \(CardioFormat.accuracyNote)"
     }
 }

@@ -154,22 +154,26 @@ final class RestNotificationScheduler {
     }
 }
 
-/// Decides how notifications look while the app is open, where the timer on
-/// screen already says it all: the target alert and the partner nudge only
-/// play their sound, and the long-rest nudge stays silent (the timer shows
-/// "Rest is long" in orange).
+/// Decides how notifications look while the app is open, where the screen
+/// already says it all: the rest target alert, the partner nudge and the
+/// interval cues only play their sound, and the long-rest nudge stays silent
+/// (the timer shows "Rest is long" in orange).
 final class RestAlertPresenter: NSObject, UNUserNotificationCenterDelegate, Sendable {
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        switch notification.request.identifier {
+        let identifier = notification.request.identifier
+        if identifier.hasPrefix(IntervalCue.identifierPrefix) {
+            return [.sound]
+        }
+        switch identifier {
         case RestAlert.Kind.longRest.identifier:
-            []
+            return []
         case RestAlert.Kind.target.identifier, RestAlert.Kind.partnerOverdue.identifier:
-            [.sound]
+            return [.sound]
         default:
-            [.banner, .sound]
+            return [.banner, .sound]
         }
     }
 }

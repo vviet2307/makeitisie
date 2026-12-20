@@ -59,6 +59,23 @@ final class AttendanceRepository {
         existing.isManual = false
     }
 
+    /// Undoes `recordTraining` when the last logged session of `kind` on the
+    /// day is deleted: "both" keeps the other kind, a single kind clears the
+    /// day. Manual marks are left alone. The caller saves.
+    func removeTraining(_ kind: AttendanceKind, on date: Date) throws {
+        guard let existing = try entry(on: date), existing.hasLoggedTraining, let current = existing.kind else { return }
+        switch (current, kind) {
+        case (.both, .cardio):
+            existing.kind = .lift
+        case (.both, .lift):
+            existing.kind = .cardio
+        case let (stored, removed) where stored == removed:
+            context.delete(existing)
+        default:
+            break
+        }
+    }
+
     /// Marks a past day or today as trained by hand, and saves. A manual
     /// mark is replaced; a day with a logged workout keeps it and gains the
     /// kind ("both" for cardio on a lift day).

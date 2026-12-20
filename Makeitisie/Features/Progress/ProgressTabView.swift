@@ -1,12 +1,13 @@
 import MakeitisieCore
 import SwiftUI
 
-/// Tab 2: attendance calendar and streaks, per-exercise progress and body
-/// weight. Cardio charts join with cardio logging.
+/// Tab 2: attendance calendar and streaks, per-exercise progress, body
+/// weight and cardio.
 struct ProgressTabView: View {
     enum Route: Hashable {
         case exercise(Exercise)
         case bodyWeight
+        case cardio
         case settings
     }
 
@@ -49,7 +50,11 @@ struct ProgressTabView: View {
                         isLoggingWeight = true
                     }
 
-                    CardioProgressNote()
+                    CardioProgressCard(
+                        thisWeek: viewModel.cardioWeeks.last,
+                        averageMinutes: viewModel.cardioAverageMinutes,
+                        targetMinutes: viewModel.cardioTargetMinutes
+                    )
                 }
                 .padding(.horizontal, Theme.Spacing.m)
                 .padding(.bottom, Theme.Spacing.xl)
@@ -69,6 +74,8 @@ struct ProgressTabView: View {
                     ExerciseProgressView(exercise: exercise, services: services)
                 case .bodyWeight:
                     BodyWeightView(services: services)
+                case .cardio:
+                    CardioProgressView(services: services)
                 case .settings:
                     SettingsView(services: services)
                 }
@@ -186,25 +193,6 @@ private struct TrainedExerciseRow: View {
             return "\(item.latestBestReps) reps"
         }
         return ProgressFormat.weight(estimate, unit: unit)
-    }
-}
-
-/// Placeholder until cardio sessions are logged.
-private struct CardioProgressNote: View {
-    var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                Text("Cardio")
-                    .font(.headline)
-                Text("Weekly minutes, distance and heart-rate charts arrive with cardio logging.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        } icon: {
-            Image(systemName: "figure.run")
-                .foregroundStyle(.secondary)
-        }
-        .card()
     }
 }
 

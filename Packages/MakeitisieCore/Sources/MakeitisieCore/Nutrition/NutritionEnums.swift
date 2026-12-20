@@ -62,4 +62,9 @@ public enum CardioKcalAddBack: Double, CaseIterable, Codable, Sendable, Identifi
         case .full: "100 %"
         }
     }
+
+    /// The share of `cardioKcal` added to the calorie target, rounded.
+    public func addedKcal(of cardioKcal: Int) -> Int {
+        Int((Double(Swift.max(0, cardioKcal)) * rawValue).rounded())
+    }
 }

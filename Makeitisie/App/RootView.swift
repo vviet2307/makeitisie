@@ -33,9 +33,11 @@ struct RootView: View {
         }
         .preferredColorScheme(settings.appearance.colorScheme)
         .onChange(of: scenePhase) { _, phase in
-            // A new day, or food logged before the app was last closed.
+            // A new day, food logged before the app was last closed, or an
+            // interval phase that changed while the app was suspended.
             if phase == .active {
                 services.proteinReminder.refresh()
+                services.cardioCoordinator.refresh()
             }
         }
     }

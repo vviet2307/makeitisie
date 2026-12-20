@@ -17,8 +17,8 @@ Built in phases; each phase is a working, testable build.
 | 5 | Progression engine (unit-tested, rest-aware) + hints | **Done** |
 | 6 | Progress tab: attendance, streaks, exercise charts, body weight | **Done** |
 | 7 | Nutrition tab: remaining macros, quick add, saved foods, target calculator | **Done** |
-| 8 | Cardio mode, intervals, cardio Live Activity, nutrition link, cardio charts | Next |
-| 9 | Polish: haptics, empty states, accessibility, light/dark check | |
+| 8 | Cardio mode, intervals, cardio Live Activity, nutrition link, cardio charts | **Done** |
+| 9 | Polish: haptics, empty states, accessibility, light/dark check | Next |
 
 ## Requirements
 
@@ -79,13 +79,18 @@ What's configured:
   in-memory store: import/export, seeding, workouts and their timer, program editing,
   Duo mode, rest suggestions, progression pre-fill, hints, records, the deload
   banner, attendance marks, weigh-ins, exercise history, food logging, saved foods,
-  targets, the protein reminder's inputs and the Nutrition screens' view models) and
+  targets, the protein reminder's inputs, the Nutrition screens' view models, cardio
+  sessions (one at a time, finishing, past sessions, deleting, start options, the
+  nutrition link, the deficit check, the HIIT guard) and the Cardio screens' view
+  models) and
   `MakeitisieCoreTests`
   (domain logic, including what the Live Activity and the rest alerts show, rest advice
   and suggestions, the progression engine, personal records, the strength trend, the
   attendance calendar and streaks, exercise progress, the body-weight trend, the macro
-  budget, the target calculator, food entry rules and protein reminder timing). Tests
-  never start Live Activities or notifications.
+  budget, the target calculator, food entry rules, protein reminder timing, cardio
+  calorie estimates, heart-rate zones, interval schedules and cues, the cardio Live
+  Activity state, weekly cardio stats and the HIIT guard). Tests never start Live
+  Activities or notifications.
 - The core package also runs without a simulator:
   `cd Packages/MakeitisieCore && swift test`.
 
@@ -118,14 +123,16 @@ Makeitisie/
   Models/         SwiftData @Model types (schema V1)
   Persistence/    versioned schema, migration plan, container (App Group store)
   Repositories/   data access: programs, exercises, sessions, partners, attendance,
-                  body weight, nutrition, settings
+                  body weight, nutrition, cardio, settings
   Services/       workouts + Duo mode + timer, Live Activity + rest alerts, rest
                   suggestions, progression, progress, nutrition + protein reminder,
-                  program editing, import/export, seeding
-  Features/       Workout (+ Session, Duo), Programs (+ Editor), Exercises, Progress,
-                  Nutrition, Settings (view + view model)
+                  cardio + its Live Activity and interval cues, program editing,
+                  import/export, seeding
+  Features/       Workout (+ Session, Duo), Cardio, Programs (+ Editor), Exercises,
+                  Progress, Nutrition, Settings (view + view model)
   DesignSystem/   theme tokens and shared components
-MakeitisieWidgets/ the rest timer Live Activity (Lock Screen + Dynamic Island)
+MakeitisieWidgets/ the rest timer and cardio Live Activities (Lock Screen + Dynamic
+                  Island)
 Shared/           compiled into app and extension: App Group id, Live Activity
                   attributes, the Skip rest / +15 s intents
 Packages/MakeitisieCore/  domain logic + tests, no UI or persistence imports
@@ -137,7 +144,7 @@ docs/             program format, JSON Schema, examples
 
 - **Pure logic lives in a local Swift package (`MakeitisieCore`).** It can't import
   SwiftUI or SwiftData, so rules (rest ranges, defaults, program format, the
-  progression engine, and later nutrition and cardio calculators) stay testable in milliseconds
+  progression engine, the nutrition and cardio calculators) stay testable in milliseconds
   with `swift test`, and can be swapped or tuned without touching the UI.
 - **Views never touch `ModelContext`.** View models call small `@MainActor`
   repositories and services, injected through `AppServices`. No `@Query` in views.
@@ -199,6 +206,45 @@ docs/             program format, JSON Schema, examples
   replace exercises; edit sets, reps, rest range and load increment. It uses the same
   limits as import, so an edited program always exports. A day's focus follows its
   exercises unless it was customised (e.g. by an imported file).
+
+### Cardio mode
+
+- **Workout → Cardio** (the segment is remembered). Starting takes two taps: a type,
+  then **Start** in a sheet already filled from your last session of that type.
+  **Start <type> again** does it in one. Types: incline walk, outdoor walk, bike,
+  stair climber, rower, elliptical, run, intervals (HIIT) and other.
+- **Only one session runs at a time**, lift or cardio: starting either while the
+  other runs is refused with a message, and the cardio screen says a lift workout is
+  in progress. An unfinished session reopens when the app relaunches.
+- **Live screen.** A big elapsed clock, or for intervals the phase (**Work** in
+  orange with a flame, **Rest** in green), its countdown, the round and what comes
+  next. A haptic marks each change (heavy for work, light for rest). Speed, incline
+  or level can be changed mid-session with steppers (saved after a short pause). The
+  screen stays awake. **End session** opens the finish sheet; **Discard** (… menu) asks
+  first. There is no pause: the finish sheet fixes the time instead.
+- **Intervals.** Work 5 s–10 min, rest 0–10 min (5 s steps), 1–30 rounds. Phases are
+  computed from the start time, so they never drift and survive the app being
+  suspended. While the phone is locked, a time-sensitive notification announces each
+  change ("Work · round 2 of 8"), then **Intervals done**.
+- **Live Activity.** The Lock Screen and Dynamic Island show the type and elapsed
+  time, or the phase with its countdown. It's display-only and ends when the session
+  does.
+- **Finish sheet** (also **Log a past session**): duration ±1 min or ±10 min
+  (1 min–6 h, which also fixes a forgotten stop), then optional distance (km or mi,
+  following your weight unit), average heart rate (with its zone once your age is
+  known), effort (RPE 1–10) and machine settings. Any of them can be left out.
+- **Calories** are estimated as MET × body weight × hours: walking and running with a
+  known speed use the ACSM treadmill equations (speed and incline); everything else
+  uses typical values for the type at the effort given by RPE, else heart rate, else
+  moderate. The sheet says which method was used, which body weight (your latest
+  weigh-in, or 80 kg until you log one) and that estimates are often off by 20–40 %.
+- **HIIT guard.** From the 3rd interval session in 7 days while you're in a calorie
+  deficit, a note suggests swapping one for Zone 2. It never blocks starting.
+- **Attendance.** A finished session marks the day as a cardio day (lift + cardio
+  with a workout). Deleting a day's last cardio session (touch and hold it under
+  **Recent**) takes the mark back.
+- **Weekly goal**: 150 min by default, Settings → Cardio. No schema change: Phase 8
+  uses the `CardioSession` and `CardioIntervalPlan` models defined in Phase 1.
 
 ### Rest timer outside the app
 
@@ -363,9 +409,12 @@ a suggestion, a one-line reason and the rows to pre-fill. The first matching rul
   Single-series charts use one blue (its own lighter step in dark mode); the
   two-series body-weight chart has a legend.
 - Weigh-ins go through a `BodyWeightSource` protocol, so a HealthKit source can
-  replace manual entry later without touching the screens. Cardio progress shows a
-  note until cardio logging arrives. No schema change: Phase 6 reads the existing
-  `AttendanceDay`, `BodyWeightEntry` and workout records.
+  replace manual entry later without touching the screens. No schema change: Phase 6
+  reads the existing `AttendanceDay`, `BodyWeightEntry` and workout records.
+- **Cardio** card: this week's minutes against the weekly goal and the 12-week
+  average. It opens three charts over the last 12 weeks: **minutes per week** (bars,
+  with the goal as a dashed line), **distance per week** and **average heart rate**
+  per session. Touch a chart to read a week or a session.
 
 ### Nutrition tab
 
@@ -404,8 +453,12 @@ a suggestion, a one-line reason and the rows to pre-fill. The first matching rul
   app opens, so the number is current; nothing is sent once you hit the target or
   without targets. Tomorrow's reminder is queued with the full target in case the app
   isn't opened before then. Turning it on asks for notification permission once.
-- Calories burned in cardio arrive with cardio logging, shown apart from the budget.
-  No schema change: Phase 7 uses the `FoodEntry`, `SavedFood` and `NutritionTargets`
+- **Cardio** row: the day's estimated cardio calories, kept apart from the target.
+  Settings → Cardio → **Add back to calorie target** (0 / 50 / 100 %, default 0 %)
+  adds that share to the day's calories ("incl. +160 cardio" under the ring); protein
+  never changes. Burn estimates are often off by 20–40 %, so 0–50 % is safer when
+  cutting.
+- No schema change: Phase 7 uses the `FoodEntry`, `SavedFood` and `NutritionTargets`
   models defined in Phase 1.
 
 ### Program import/export
@@ -415,6 +468,45 @@ See [docs/PROGRAM_FORMAT.md](docs/PROGRAM_FORMAT.md). Programs → Import accept
 only on confirmation. A program's Export menu shares a `.json` file or copies the JSON.
 **Copy AI prompt** puts a description of the format on the clipboard, ready to paste
 into an AI assistant along with your goals.
+
+## Testing Phase 8
+
+The haptics, the Live Activity and the locked-phone cues need a real iPhone; the rest
+works in the simulator.
+
+1. **Start in two taps.** Workout → **Cardio** → **Incline walk**: the sheet shows
+   speed 5.0 km/h and incline 10 %. **Start**: the live screen opens with the clock
+   running and the screen stays on. Change incline with the steppers.
+2. **Only one at a time.** Go back: the card says **Cardio in progress** with
+   **Resume**. Switch to **Lift** and tap **Start workout**: "A cardio session is in
+   progress."
+3. **Finish.** Resume → **End session**. Set the duration with −/+ (hold to repeat, or
+   ±10 min), add distance (it starts from speed × time), heart rate and RPE: the
+   **≈ kcal** estimate updates and says it came from speed and incline. **Save
+   session**: back on Cardio the session is under **Recent**, and **Start Incline walk
+   again** shows your last settings.
+4. **Relaunch.** Start a session, force-quit the app and open it again: the live
+   screen reopens with the clock still right.
+5. **Intervals.** **Intervals (HIIT)** → set work 20 s, rest 10 s, 3 rounds → Start.
+   Watch the phase card switch between **Work** and **Rest** with a haptic each time.
+   Lock the phone: notifications announce each change, and the Lock Screen shows the
+   phase countdown. After the last round: **Intervals done**.
+6. **Discard.** Start any type → … → **Discard session** → confirm: nothing is saved.
+7. **Past session.** **Log a past session** → pick **Run**, set the start time to this
+   morning, 30 min, add distance → **Save session**.
+8. **Nutrition.** Nutrition shows **Cardio ≈ X kcal burned**, not added to the target.
+   Settings → Cardio → **Add back to calorie target** → **50 %**: the ring's total grows
+   by half the burn ("incl. +X cardio"); protein stays the same.
+9. **Attendance.** Progress shows a runner on today. Touch and hold the session under
+   Cardio → **Recent** → **Delete**: the mark goes (unless another session or a
+   workout is logged that day).
+10. **Charts.** Progress → **Cardio**: weekly minutes with the dashed goal, weekly
+    distance and heart rate per session (log two sessions with heart rate). Touch a
+    bar to read its week.
+11. **HIIT guard.** With calculator targets (a deficit), log two interval sessions in
+    the past week, then tap **Intervals (HIIT)**: the sheet suggests swapping one for
+    Zone 2, and **Start** still works.
+12. **Miles.** Settings → Units → **lb**: speed shows mph and distance mi.
 
 ## Testing Phase 7
 

@@ -2,9 +2,8 @@ import MakeitisieCore
 import SwiftUI
 import UIKit
 
-/// App settings available so far: appearance, units, training defaults,
-/// planned gym days, the rest alert and the protein reminder. Cardio
-/// settings join in their phase.
+/// App settings: appearance, units, training defaults, planned gym days,
+/// the rest alert, the protein reminder and cardio calories.
 struct SettingsView: View {
     @State private var viewModel: SettingsViewModel
     @Environment(\.openURL) private var openURL
@@ -96,6 +95,27 @@ struct SettingsView: View {
                 Text("Nutrition")
             } footer: {
                 Text("Only when you're short: \"You still need 45 g protein today.\" Nothing is sent once you hit your protein target.")
+            }
+
+            Section {
+                Picker("Add back to calorie target", selection: $viewModel.cardioKcalAddBack) {
+                    ForEach(CardioKcalAddBack.allCases) { option in
+                        Text(option.displayName).tag(option)
+                    }
+                }
+                .frame(minHeight: Theme.Size.minimumTapTarget)
+                Stepper(
+                    value: $viewModel.weeklyCardioTargetMinutes,
+                    in: SettingsViewModel.weeklyCardioTargetRange,
+                    step: SettingsViewModel.weeklyCardioTargetStep
+                ) {
+                    LabeledContent("Weekly cardio goal", value: "\(viewModel.weeklyCardioTargetMinutes) min")
+                }
+                .frame(minHeight: Theme.Size.minimumTapTarget)
+            } header: {
+                Text("Cardio")
+            } footer: {
+                Text("Cardio calories are kept apart from your calorie target unless you add a share back. Calorie-burn estimates are often off by 20–40 %, so adding back 0–50 % is safer when cutting. Protein never changes.")
             }
 
             Section("About") {

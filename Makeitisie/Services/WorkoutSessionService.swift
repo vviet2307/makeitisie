@@ -4,6 +4,7 @@ import SwiftData
 
 enum WorkoutSessionError: LocalizedError, Equatable {
     case sessionInProgress
+    case cardioInProgress
     case sessionFinished
     case nothingLogged
     case noExercises
@@ -16,6 +17,8 @@ enum WorkoutSessionError: LocalizedError, Equatable {
         switch self {
         case .sessionInProgress:
             "A workout is already in progress."
+        case .cardioInProgress:
+            "A cardio session is in progress."
         case .sessionFinished:
             "This workout is already finished."
         case .nothingLogged:
@@ -35,7 +38,7 @@ enum WorkoutSessionError: LocalizedError, Equatable {
 
     var recoverySuggestion: String? {
         switch self {
-        case .sessionInProgress: "Finish or discard it first."
+        case .sessionInProgress, .cardioInProgress: "Finish or discard it first."
         case .nothingLogged: "Log at least one set, or discard the workout."
         case .noExercises: "Add exercises to the day in the program editor."
         default: nil
@@ -67,6 +70,9 @@ final class WorkoutSessionService {
     private let settings: SettingsRepository
     private let programEditing: ProgramEditingService
     private let progression: ProgressionService
+    /// Only one session runs at a time: a lift workout can't start during
+    /// cardio.
+    private let cardioSessions: CardioRepository?
 
     init(
         context: ModelContext,
@@ -75,9 +81,11 @@ final class WorkoutSessionService {
         settings: SettingsRepository,
         programEditing: ProgramEditingService,
         progression: ProgressionService,
-        timer: WorkoutTimerStore
+        timer: WorkoutTimerStore,
+        cardioSessions: CardioRepository? = nil
     ) {
         self.context = context
+        self.cardioSessions = cardioSessions
         self.sessions = sessions
         self.attendance = attendance
         self.settings = settings
@@ -110,6 +118,7 @@ final class WorkoutSessionService {
     @discardableResult
     func start(day: ProgramDay, now: Date = .now) throws -> WorkoutSession {
         guard try sessions.activeSession() == nil else { throw WorkoutSessionError.sessionInProgress }
+        guard try cardioSessions?.activeSession() == nil else { throw WorkoutSessionError.cardioInProgress }
         let slots = day.orderedExercises.filter { $0.exercise != nil }
         guard !slots.isEmpty else { throw WorkoutSessionError.noExercises }
 

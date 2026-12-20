@@ -5,5 +5,6 @@ import WidgetKit
 struct MakeitisieWidgetsBundle: WidgetBundle {
     var body: some Widget {
         RestTimerLiveActivity()
+        CardioLiveActivity()
     }
 }

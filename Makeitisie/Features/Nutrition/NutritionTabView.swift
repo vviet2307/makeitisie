@@ -58,8 +58,12 @@ struct NutritionTabView: View {
 
                 entriesSection
 
-                Section {
-                    CardioBurnNote()
+                if let day = viewModel.day {
+                    Section {
+                        CardioBurnRow(cardioKcal: day.cardioKcal, addBack: day.addBack)
+                    } footer: {
+                        Text("Change how much is added back in Settings › Cardio.")
+                    }
                 }
             }
             .listStyle(.insetGrouped)

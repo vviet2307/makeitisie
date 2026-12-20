@@ -70,15 +70,26 @@ private struct CaloriesRing: View {
             }
             .frame(width: Self.diameter, height: Self.diameter)
 
-            Text("\(budget.eaten.kcal.formatted()) / \(budget.targets.kcal.formatted()) kcal")
-                .font(.caption)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
+            VStack(spacing: 0) {
+                Text("\(budget.eaten.kcal.formatted()) / \(budget.kcalAllowance.formatted()) kcal")
+                if budget.addedBackKcal > 0 {
+                    Text("incl. +\(budget.addedBackKcal.formatted()) cardio")
+                }
+            }
+            .font(.caption)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
         }
         .animation(.snappy, value: budget.kcalProgress)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Calories")
-        .accessibilityValue("\(budget.caloriesLine()). \(budget.eaten.kcal.formatted()) of \(budget.targets.kcal.formatted()) eaten.")
+        .accessibilityValue(spokenValue)
+    }
+
+    private var spokenValue: String {
+        let eaten = "\(budget.caloriesLine()). \(budget.eaten.kcal.formatted()) of \(budget.kcalAllowance.formatted()) eaten."
+        guard budget.addedBackKcal > 0 else { return eaten }
+        return "\(eaten) Includes \(budget.addedBackKcal.formatted()) added back from cardio."
     }
 
     private var tint: Color {
