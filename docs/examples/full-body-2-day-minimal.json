@@ -1,0 +1,56 @@
+{
+  "days" : [
+    {
+      "exercises" : [
+        {
+          "category" : "heavyCompound",
+          "equipment" : "barbell",
+          "name" : "Back Squat",
+          "primaryMuscle" : "quads",
+          "repRange" : {
+            "max" : 8,
+            "min" : 5
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "dumbbell",
+          "name" : "Lateral Raise",
+          "primaryMuscle" : "shoulders",
+          "repRange" : {
+            "max" : 15,
+            "min" : 12
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 75
+          },
+          "sets" : 3
+        }
+      ],
+      "name" : "Full Body A"
+    },
+    {
+      "exercises" : [
+        {
+          "category" : "heavyCompound",
+          "equipment" : "barbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Romanian Deadlift",
+          "primaryMuscle" : "hamstrings",
+          "repRange" : {
+            "max" : 10,
+            "min" : 6
+          },
+          "sets" : 3
+        }
+      ],
+      "name" : "Full Body B"
+    }
+  ],
+  "format" : "makeitisie.program",
+  "name" : "Full Body 2-Day",
+  "schemaVersion" : 1
+}

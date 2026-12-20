@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vviet2307/makeitisie/docs/program.schema.json",
+  "title": "Makeitisie training program",
+  "description": "Portable training program format, schemaVersion 1. See docs/PROGRAM_FORMAT.md. The app additionally requires the program to contain at least one exercise, and an exercise name that repeats to keep the same primaryMuscle, category and equipment.",
+  "type": "object",
+  "required": ["format", "schemaVersion", "name", "days"],
+  "properties": {
+    "format": {
+      "const": "makeitisie.program",
+      "description": "Identifies the file as a Makeitisie program."
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Format version. Bumped only on breaking changes; older versions are migrated on import."
+    },
+    "name": { "$ref": "#/$defs/name" },
+    "notes": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "days": {
+      "type": "array",
+      "description": "Training days in rotation order (Day 1, Day 2, ...).",
+      "minItems": 1,
+      "maxItems": 14,
+      "items": { "$ref": "#/$defs/day" }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "\\S",
+      "description": "1–80 characters after trimming whitespace."
+    },
+    "muscleGroup": {
+      "enum": [
+        "chest", "back", "shoulders", "biceps", "triceps", "forearms",
+        "quads", "hamstrings", "glutes", "calves", "core", "fullBody"
+      ]
+    },
+    "equipment": {
+      "enum": [
+        "barbell", "dumbbell", "machine", "cable", "smithMachine",
+        "kettlebell", "bodyweight", "band", "other"
+      ]
+    },
+    "category": {
+      "enum": ["heavyCompound", "accessoryCompound", "isolation"],
+      "description": "heavyCompound: squat, bench, deadlift, rows, presses. accessoryCompound: lunges, pulldowns, machine presses. isolation: curls, raises, extensions."
+    },
+    "day": {
+      "type": "object",
+      "required": ["name", "exercises"],
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "muscleGroups": {
+          "type": "array",
+          "description": "Optional. Derived from the exercises' primaryMuscle when omitted or empty.",
+          "items": { "$ref": "#/$defs/muscleGroup" }
+        },
+        "exercises": {
+          "type": "array",
+          "maxItems": 30,
+          "items": { "$ref": "#/$defs/exercise" }
+        }
+      }
+    },
+    "exercise": {
+      "type": "object",
+      "required": ["name", "primaryMuscle", "category", "sets", "repRange"],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name",
+          "description": "Matched to the exercise library by name (case, accents and spacing ignored), so history carries over between programs."
+        },
+        "primaryMuscle": { "$ref": "#/$defs/muscleGroup" },
+        "equipment": {
+          "$ref": "#/$defs/equipment",
+          "description": "Optional. Defaults to \"other\"."
+        },
+        "category": { "$ref": "#/$defs/category" },
+        "sets": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Working sets."
+        },
+        "repRange": {
+          "type": "object",
+          "required": ["min", "max"],
+          "description": "Double-progression rep range. min ≤ max.",
+          "properties": {
+            "min": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "max": { "type": "integer", "minimum": 1, "maximum": 100 }
+          }
+        },
+        "restSeconds": {
+          "type": "object",
+          "required": ["min", "target", "max"],
+          "description": "Optional. Defaults by category: heavyCompound 120/180/240, accessoryCompound 90/120/180, isolation 60/90/120. min ≤ target ≤ max.",
+          "properties": {
+            "min": { "type": "integer", "minimum": 15, "maximum": 900 },
+            "target": { "type": "integer", "minimum": 15, "maximum": 900 },
+            "max": { "type": "integer", "minimum": 15, "maximum": 900 }
+          }
+        },
+        "loadIncrementKg": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 50,
+          "description": "Optional. Load added when all sets hit the top of the rep range. Defaults to 5 for lower-body compounds, 2.5 otherwise. Micro-plates such as 1.25 are fine."
+        }
+      }
+    }
+  }
+}

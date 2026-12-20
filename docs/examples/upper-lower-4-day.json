@@ -1,0 +1,480 @@
+{
+  "days" : [
+    {
+      "exercises" : [
+        {
+          "category" : "heavyCompound",
+          "equipment" : "barbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Barbell Bench Press",
+          "primaryMuscle" : "chest",
+          "repRange" : {
+            "max" : 10,
+            "min" : 6
+          },
+          "restSeconds" : {
+            "max" : 240,
+            "min" : 120,
+            "target" : 180
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "heavyCompound",
+          "equipment" : "barbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Barbell Row",
+          "primaryMuscle" : "back",
+          "repRange" : {
+            "max" : 10,
+            "min" : 6
+          },
+          "restSeconds" : {
+            "max" : 240,
+            "min" : 120,
+            "target" : 180
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "heavyCompound",
+          "equipment" : "barbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Overhead Press",
+          "primaryMuscle" : "shoulders",
+          "repRange" : {
+            "max" : 10,
+            "min" : 6
+          },
+          "restSeconds" : {
+            "max" : 240,
+            "min" : 120,
+            "target" : 180
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "cable",
+          "loadIncrementKg" : 2.5,
+          "name" : "Lat Pulldown",
+          "primaryMuscle" : "back",
+          "repRange" : {
+            "max" : 12,
+            "min" : 8
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "cable",
+          "loadIncrementKg" : 2.5,
+          "name" : "Triceps Pushdown",
+          "primaryMuscle" : "triceps",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "dumbbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Dumbbell Curl",
+          "primaryMuscle" : "biceps",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        }
+      ],
+      "muscleGroups" : [
+        "chest",
+        "back",
+        "shoulders",
+        "triceps",
+        "biceps"
+      ],
+      "name" : "Upper A"
+    },
+    {
+      "exercises" : [
+        {
+          "category" : "heavyCompound",
+          "equipment" : "barbell",
+          "loadIncrementKg" : 5,
+          "name" : "Back Squat",
+          "primaryMuscle" : "quads",
+          "repRange" : {
+            "max" : 8,
+            "min" : 5
+          },
+          "restSeconds" : {
+            "max" : 240,
+            "min" : 120,
+            "target" : 180
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "heavyCompound",
+          "equipment" : "barbell",
+          "loadIncrementKg" : 5,
+          "name" : "Romanian Deadlift",
+          "primaryMuscle" : "hamstrings",
+          "repRange" : {
+            "max" : 10,
+            "min" : 6
+          },
+          "restSeconds" : {
+            "max" : 240,
+            "min" : 120,
+            "target" : 180
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "machine",
+          "loadIncrementKg" : 5,
+          "name" : "Leg Press",
+          "primaryMuscle" : "quads",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Lying Leg Curl",
+          "primaryMuscle" : "hamstrings",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Standing Calf Raise",
+          "primaryMuscle" : "calves",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "cable",
+          "loadIncrementKg" : 2.5,
+          "name" : "Cable Crunch",
+          "primaryMuscle" : "core",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        }
+      ],
+      "muscleGroups" : [
+        "quads",
+        "hamstrings",
+        "glutes",
+        "calves",
+        "core"
+      ],
+      "name" : "Lower A"
+    },
+    {
+      "exercises" : [
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "dumbbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Incline Dumbbell Press",
+          "primaryMuscle" : "chest",
+          "repRange" : {
+            "max" : 12,
+            "min" : 8
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "cable",
+          "loadIncrementKg" : 2.5,
+          "name" : "Seated Cable Row",
+          "primaryMuscle" : "back",
+          "repRange" : {
+            "max" : 12,
+            "min" : 8
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Machine Shoulder Press",
+          "primaryMuscle" : "shoulders",
+          "repRange" : {
+            "max" : 12,
+            "min" : 8
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "dumbbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Lateral Raise",
+          "primaryMuscle" : "shoulders",
+          "repRange" : {
+            "max" : 15,
+            "min" : 12
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "cable",
+          "loadIncrementKg" : 2.5,
+          "name" : "Face Pull",
+          "primaryMuscle" : "shoulders",
+          "repRange" : {
+            "max" : 15,
+            "min" : 12
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "cable",
+          "loadIncrementKg" : 2.5,
+          "name" : "Overhead Triceps Extension",
+          "primaryMuscle" : "triceps",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "dumbbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Hammer Curl",
+          "primaryMuscle" : "biceps",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        }
+      ],
+      "muscleGroups" : [
+        "chest",
+        "back",
+        "shoulders",
+        "triceps",
+        "biceps"
+      ],
+      "name" : "Upper B"
+    },
+    {
+      "exercises" : [
+        {
+          "category" : "heavyCompound",
+          "equipment" : "barbell",
+          "loadIncrementKg" : 5,
+          "name" : "Deadlift",
+          "primaryMuscle" : "hamstrings",
+          "repRange" : {
+            "max" : 6,
+            "min" : 4
+          },
+          "restSeconds" : {
+            "max" : 240,
+            "min" : 120,
+            "target" : 180
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "dumbbell",
+          "loadIncrementKg" : 5,
+          "name" : "Bulgarian Split Squat",
+          "primaryMuscle" : "quads",
+          "repRange" : {
+            "max" : 12,
+            "min" : 8
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "barbell",
+          "loadIncrementKg" : 5,
+          "name" : "Hip Thrust",
+          "primaryMuscle" : "glutes",
+          "repRange" : {
+            "max" : 12,
+            "min" : 8
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Leg Extension",
+          "primaryMuscle" : "quads",
+          "repRange" : {
+            "max" : 15,
+            "min" : 12
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Seated Leg Curl",
+          "primaryMuscle" : "hamstrings",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Seated Calf Raise",
+          "primaryMuscle" : "calves",
+          "repRange" : {
+            "max" : 15,
+            "min" : 12
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        }
+      ],
+      "muscleGroups" : [
+        "hamstrings",
+        "glutes",
+        "quads",
+        "calves"
+      ],
+      "name" : "Lower B"
+    }
+  ],
+  "format" : "makeitisie.program",
+  "name" : "Upper/Lower 4-Day",
+  "notes" : "Four rotating days. Double progression: work each lift up to the top of its rep range on every set, then add weight. Rest ranges follow the evidence on rest intervals; longer rest on heavy compounds keeps reps and load high.",
+  "schemaVersion" : 1
+}

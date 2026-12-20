@@ -1,0 +1,181 @@
+import MakeitisieCore
+import SwiftUI
+
+/// Tab 1. Lift and Cardio share one screen, switched by a segmented control.
+struct WorkoutTabView: View {
+    enum Mode: String, CaseIterable, Identifiable {
+        case lift = "Lift"
+        case cardio = "Cardio"
+
+        var id: Self { self }
+    }
+
+    enum Route: Hashable {
+        case programs
+        case settings
+    }
+
+    private let services: AppServices
+    @State private var viewModel: WorkoutTabViewModel
+    @State private var mode: Mode = .lift
+
+    init(services: AppServices) {
+        self.services = services
+        _viewModel = State(initialValue: WorkoutTabViewModel(programs: services.programs))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Spacing.l) {
+                    Picker("Mode", selection: $mode) {
+                        ForEach(Mode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .controlSize(.large)
+
+                    switch mode {
+                    case .lift:
+                        LiftOverviewView(state: viewModel.liftState)
+                    case .cardio:
+                        CardioOverviewView()
+                    }
+                }
+                .padding(.horizontal, Theme.Spacing.m)
+                .padding(.bottom, Theme.Spacing.xl)
+            }
+            .background(Theme.Palette.screenBackground)
+            .navigationTitle("Workout")
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    NavigationLink(value: Route.programs) {
+                        Label("Programs", systemImage: "list.bullet.rectangle.portrait")
+                    }
+                    NavigationLink(value: Route.settings) {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                }
+            }
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .programs:
+                    ProgramListView(services: services)
+                case .settings:
+                    SettingsView(services: services)
+                }
+            }
+            .onAppear { viewModel.load() }
+        }
+    }
+}
+
+/// Lift mode: the next program day and its exercises.
+private struct LiftOverviewView: View {
+    let state: WorkoutTabViewModel.LiftState
+
+    var body: some View {
+        switch state {
+        case .loading:
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 200)
+        case .noActiveProgram:
+            ContentUnavailableView {
+                Label("No active program", systemImage: "list.bullet.rectangle.portrait")
+            } description: {
+                Text("Pick or import a program to see today's workout.")
+            } actions: {
+                NavigationLink("Choose a program", value: WorkoutTabView.Route.programs)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+            }
+        case let .emptyProgram(name):
+            ContentUnavailableView(
+                "\(name) has no days",
+                systemImage: "calendar.badge.exclamationmark",
+                description: Text("Add days to the program or choose another one.")
+            )
+        case let .failed(message):
+            ContentUnavailableView(
+                "Couldn't load today's workout",
+                systemImage: "exclamationmark.triangle",
+                description: Text(message)
+            )
+        case let .ready(plan):
+            VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                TodayHeaderView(plan: plan)
+                ForEach(plan.exercises) { exercise in
+                    PlannedExerciseCard(exercise: exercise)
+                }
+            }
+        }
+    }
+}
+
+private struct TodayHeaderView: View {
+    let plan: TodayPlan
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+            Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+            HStack(alignment: .firstTextBaseline) {
+                Text(plan.dayPosition)
+                    .font(.largeTitle.bold())
+                    .monospacedDigit()
+                Spacer()
+                TagView(text: plan.programName, tint: .accentColor)
+            }
+            Text(plan.focus)
+                .font(.headline)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct PlannedExerciseCard: View {
+    let exercise: TodayPlan.ExerciseSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(exercise.name)
+                    .font(.title3.weight(.semibold))
+                Spacer()
+                Text(exercise.setsAndReps)
+                    .font(.headline)
+                    .monospacedDigit()
+            }
+            HStack(spacing: Theme.Spacing.xs) {
+                TagView(text: exercise.category.displayName)
+                TagView(text: "Rest \(exercise.restRange.formatted)", systemImage: "timer")
+            }
+        }
+        .card()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Cardio mode placeholder until the cardio phase lands.
+private struct CardioOverviewView: View {
+    var body: some View {
+        ContentUnavailableView(
+            "Cardio",
+            systemImage: "figure.walk",
+            description: Text("Weekly cardio minutes, steps and live cardio sessions will appear here.")
+        )
+    }
+}
+
+#if DEBUG
+#Preview {
+    let preview = PreviewEnvironment.make()
+    return WorkoutTabView(services: preview.services)
+        .environment(preview.services)
+        .preferredColorScheme(.dark)
+}
+#endif
