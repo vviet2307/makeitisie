@@ -1,14 +1,16 @@
 import MakeitisieCore
 import SwiftUI
 
-/// One exercise in the active workout: plan, last performance, and its set
-/// rows (in Duo mode the partner's next to the user's). The focused row
-/// expands into the logging editor.
+/// One exercise in the active workout: plan, last performance, progression
+/// hint, and its set rows (in Duo mode the partner's next to the user's).
+/// The focused row expands into the logging editor.
 struct ExerciseCardView: View {
     let sessionExercise: SessionExercise
     let viewModel: ActiveWorkoutViewModel
     let onSwap: () -> Void
     let onRemove: () -> Void
+    /// Opens the "Why?" sheet.
+    let onWhy: () -> Void
 
     var body: some View {
         let rows = viewModel.rows(of: sessionExercise)
@@ -19,6 +21,11 @@ struct ExerciseCardView: View {
                 Label(last, systemImage: "clock.arrow.circlepath")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+
+            if let hint = viewModel.progressionHint(for: sessionExercise) {
+                ProgressionHintTag(hint: hint, onWhy: onWhy)
+                    .id(hint)
             }
 
             VStack(spacing: Theme.Spacing.xs) {

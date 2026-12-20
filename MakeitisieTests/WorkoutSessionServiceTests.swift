@@ -133,7 +133,7 @@ struct WorkoutSessionServiceTests {
         #expect(!row.isCompleted)
     }
 
-    @Test("The next workout pre-fills from the last finished one")
+    @Test("The next workout pre-fills the progression suggestion: same weight, a rep more per set")
     func prefillFromHistory() throws {
         let day = try nextDay()
         let first = try workouts.start(day: day, now: t0)
@@ -146,7 +146,8 @@ struct WorkoutSessionServiceTests {
         let second = try workouts.start(day: day, now: at(90_000))
         let rows = try #require(second.orderedExercises.first).orderedSets
         #expect(rows.map(\.weightKg) == [60, 60, 60])
-        #expect(rows.map(\.targetReps) == [10, 9, 8])
+        // 10, 9, 8 inside 6–10: one more rep each, capped at the top.
+        #expect(rows.map(\.targetReps) == [10, 10, 9])
 
         let exercise = try #require(bench.exercise)
         let last = try #require(workouts.lastPerformance(of: exercise))

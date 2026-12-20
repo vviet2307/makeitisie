@@ -44,7 +44,8 @@ public struct PrefilledSet: Equatable, Sendable {
 /// The rule is "repeat last performance": set *n* starts at last session's
 /// set *n* (or its final set when there were fewer), with reps kept inside the
 /// rep range. Without history, rows start empty at the bottom of the range.
-/// The progression engine (Phase 5) replaces this with load/rep suggestions.
+/// The user's own rows use `ProgressionEngine` when it has a suggestion; this
+/// fills Duo partner rows (never progressed) and is the fallback otherwise.
 public enum SetPrefill {
     public static func rows(count: Int, repRange: RepRange, lastPerformance: [PerformedSet]) -> [PrefilledSet] {
         guard count > 0 else { return [] }

@@ -24,6 +24,7 @@ struct ActiveWorkoutView: View {
     @State private var isConfirmingFinish = false
     @State private var isConfirmingDiscard = false
     @State private var isChoosingPartner = false
+    @State private var isShowingProgressionInfo = false
 
     private let services: AppServices
 
@@ -107,6 +108,9 @@ struct ActiveWorkoutView: View {
             .sheet(isPresented: $isReordering) {
                 ReorderExercisesView(viewModel: viewModel)
             }
+            .sheet(isPresented: $isShowingProgressionInfo) {
+                ProgressionInfoView()
+            }
             .sheet(item: $viewModel.completedWorkout, onDismiss: { dismiss() }) { completed in
                 WorkoutSummaryView(completed: completed, unit: viewModel.weightUnit)
             }
@@ -181,7 +185,8 @@ struct ActiveWorkoutView: View {
                             sessionExercise: sessionExercise,
                             viewModel: viewModel,
                             onSwap: { pickerRequest = ExercisePickerRequest(kind: .swap(sessionExercise)) },
-                            onRemove: { removal.present(sessionExercise) }
+                            onRemove: { removal.present(sessionExercise) },
+                            onWhy: { isShowingProgressionInfo = true }
                         )
                     }
 
@@ -244,6 +249,12 @@ struct ActiveWorkoutView: View {
                     } label: {
                         Label("Train with a partner", systemImage: "person.2")
                     }
+                }
+                Divider()
+                Button {
+                    isShowingProgressionInfo = true
+                } label: {
+                    Label(ProgressionGuide.title, systemImage: "questionmark.circle")
                 }
                 Divider()
                 Button(role: .destructive) {

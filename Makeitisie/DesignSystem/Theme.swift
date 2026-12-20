@@ -37,6 +37,12 @@ enum Theme {
         static let completed = Color.green
         /// Duo mode: the partner's rows, turn and buttons.
         static let partner = Color.purple
+        /// Progression hints. "Rest longer" uses `restUnder`.
+        static let progressionIncrease = Color.green
+        static let progressionHold = Color.blue
+        static let progressionDecrease = Color.orange
+        /// Personal records in the summary.
+        static let personalRecord = Color.yellow
     }
 }
 

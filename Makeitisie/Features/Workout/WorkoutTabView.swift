@@ -20,6 +20,7 @@ struct WorkoutTabView: View {
     @State private var viewModel: WorkoutTabViewModel
     @State private var mode: Mode = .lift
     @State private var path = NavigationPath()
+    @State private var isShowingProgressionInfo = false
 
     init(services: AppServices) {
         self.services = services
@@ -40,11 +41,17 @@ struct WorkoutTabView: View {
 
                     switch mode {
                     case .lift:
-                        LiftOverviewView(state: viewModel.liftState) { day in
-                            if viewModel.startWorkout(day) {
-                                path.append(Route.activeWorkout)
-                            }
-                        }
+                        LiftOverviewView(
+                            state: viewModel.liftState,
+                            isDeloadWeekDue: viewModel.isDeloadWeekDue,
+                            onStart: { day in
+                                if viewModel.startWorkout(day) {
+                                    path.append(Route.activeWorkout)
+                                }
+                            },
+                            onWhy: { isShowingProgressionInfo = true },
+                            onDismissDeload: { withAnimation { viewModel.dismissDeloadWeek() } }
+                        )
                     case .cardio:
                         CardioOverviewView()
                     }
@@ -78,6 +85,9 @@ struct WorkoutTabView: View {
                 ProgramEditorView(program: destination.program, services: services)
             }
             .errorAlert($viewModel.errorAlert)
+            .sheet(isPresented: $isShowingProgressionInfo) {
+                ProgressionInfoView()
+            }
             .onAppear {
                 viewModel.load()
                 if viewModel.consumeRestoreRequest() {
@@ -91,7 +101,10 @@ struct WorkoutTabView: View {
 /// Lift mode: the next program day with Start, or the workout in progress.
 private struct LiftOverviewView: View {
     let state: WorkoutTabViewModel.LiftState
+    let isDeloadWeekDue: Bool
     let onStart: (ProgramDay) -> Void
+    let onWhy: () -> Void
+    let onDismissDeload: () -> Void
 
     var body: some View {
         switch state {
@@ -125,6 +138,10 @@ private struct LiftOverviewView: View {
         case let .ready(plan):
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 TodayHeaderView(plan: plan)
+
+                if isDeloadWeekDue {
+                    DeloadWeekBanner(onWhy: onWhy, onDismiss: onDismissDeload)
+                }
 
                 Button {
                     onStart(plan.day)
@@ -164,6 +181,32 @@ private struct LiftOverviewView: View {
                 }
             }
         }
+    }
+}
+
+/// "Consider a deload week" when strength dips on most lifts.
+private struct DeloadWeekBanner: View {
+    let onWhy: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            Label(StrengthTrend.deloadTitle, systemImage: "battery.25")
+                .font(.headline)
+                .foregroundStyle(Theme.Palette.progressionDecrease)
+            Text(StrengthTrend.deloadMessage)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Why?", action: onWhy)
+                Spacer()
+                Button("Dismiss", action: onDismiss)
+            }
+            .font(.subheadline.weight(.semibold))
+            .frame(minHeight: Theme.Size.minimumTapTarget)
+        }
+        .card()
     }
 }
 

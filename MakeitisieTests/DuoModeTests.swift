@@ -180,7 +180,10 @@ struct DuoModeTests {
         #expect(workouts.lastPerformance(of: exercise)?.sets == [PerformedSet(weightKg: 60, reps: 10)])
         let next = try workouts.start(day: day, now: at(90_000))
         let nextBench = try #require(next.orderedExercises.first)
+        // One of three sets at the top: same weight, finish every set. The
+        // partner's 12 reps at 40 kg change nothing.
         #expect(rows(nextBench, by: .me).map(\.weightKg) == [60, 60, 60])
+        #expect(rows(nextBench, by: .me).map(\.targetReps) == [10, 10, 10])
     }
 
     @Test("A partner who keeps a history gets their sets saved and pre-filled")

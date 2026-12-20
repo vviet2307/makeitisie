@@ -59,6 +59,8 @@ final class WorkoutTabViewModel {
     }
 
     private(set) var liftState: LiftState = .loading
+    /// Strength has dipped on most lifts: suggest a deload week.
+    private(set) var isDeloadWeekDue = false
     var errorAlert = ErrorAlert()
 
     /// Set once per launch when an interrupted workout is found, so the app
@@ -68,10 +70,12 @@ final class WorkoutTabViewModel {
 
     private let programs: ProgramRepository
     private let workouts: WorkoutSessionService
+    private let progression: ProgressionService
 
     init(services: AppServices) {
         self.programs = services.programs
         self.workouts = services.workouts
+        self.progression = services.progression
     }
 
     func load() {
@@ -95,8 +99,19 @@ final class WorkoutTabViewModel {
                 return
             }
             liftState = .ready(plan)
+            isDeloadWeekDue = progression.isDeloadWeekDue()
         } catch {
             liftState = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Hides the deload banner until another workout is finished.
+    func dismissDeloadWeek() {
+        do {
+            try progression.dismissDeloadWeek()
+            isDeloadWeekDue = false
+        } catch {
+            errorAlert.show(error)
         }
     }
 

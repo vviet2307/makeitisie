@@ -57,14 +57,19 @@ final class ActiveWorkoutViewModel {
     var errorAlert = ErrorAlert()
 
     private var lastPerformances: [PersistentIdentifier: LastPerformance] = [:]
+    /// Pre-workout suggestions by workout slot (`SessionExercise`), from
+    /// finished workouts only.
+    private var suggestions: [PersistentIdentifier: ProgressionSuggestion] = [:]
     private let workouts: WorkoutSessionService
     private let settings: SettingsRepository
     private let restSuggestions: RestSuggestionService
+    private let progression: ProgressionService
 
     init(services: AppServices) {
         self.workouts = services.workouts
         self.settings = services.settings
         self.restSuggestions = services.restSuggestions
+        self.progression = services.progression
     }
 
     // MARK: - Loading
@@ -76,7 +81,7 @@ final class ActiveWorkoutViewModel {
             weightStepper = WeightStepper(unit: preferences.weightUnit, stepKilograms: preferences.weightStepKg)
             session = try workouts.activeSession()
             loadState = session == nil ? .noSession : .active
-            refreshLastPerformances()
+            refreshHistory()
             if draft == nil || focusedSet == nil {
                 focusFirstPendingSet()
             }
@@ -198,6 +203,17 @@ final class ActiveWorkoutViewModel {
         return "Last · \(date): \(PerformedSetFormatter.summary(of: last.sets, unit: weightUnit))"
     }
 
+    /// The card's progression tag: "Rest longer next set" right after a
+    /// short-rest miss in this workout, else the suggestion the workout
+    /// started with.
+    func progressionHint(for sessionExercise: SessionExercise) -> ProgressionHint? {
+        let completed = myRows(of: sessionExercise).filter(\.isCompleted)
+        if let live = progression.liveHint(after: completed) {
+            return live
+        }
+        return suggestions[sessionExercise.persistentModelID]?.hint(unit: weightUnit)
+    }
+
     // MARK: - Focus and draft
 
     func focus(_ set: LoggedSet) {
@@ -292,7 +308,7 @@ final class ActiveWorkoutViewModel {
         guard let session else { return }
         perform {
             let added = try workouts.addExercise(exercise, to: session, alsoAddToProgram: alsoAddToProgram)
-            refreshLastPerformances()
+            refreshHistory()
             if let first = myRows(of: added).first {
                 focus(first)
             }
@@ -302,7 +318,7 @@ final class ActiveWorkoutViewModel {
     func swap(_ sessionExercise: SessionExercise, with exercise: Exercise, alsoUpdateProgram: Bool) {
         perform {
             try workouts.swapExercise(sessionExercise, with: exercise, alsoUpdateProgram: alsoUpdateProgram)
-            refreshLastPerformances()
+            refreshHistory()
             if let focusedSet { focus(focusedSet) }
         }
     }
@@ -433,14 +449,23 @@ final class ActiveWorkoutViewModel {
         }
     }
 
-    private func refreshLastPerformances() {
+    /// Reads each exercise's last performance and progression suggestion
+    /// once, instead of on every redraw.
+    private func refreshHistory() {
         var performances: [PersistentIdentifier: LastPerformance] = [:]
-        for exercise in exercises.compactMap(\.exercise) {
+        var suggestions: [PersistentIdentifier: ProgressionSuggestion] = [:]
+        for sessionExercise in exercises {
+            guard let exercise = sessionExercise.exercise else { continue }
             if let last = workouts.lastPerformance(of: exercise) {
                 performances[exercise.persistentModelID] = last
             }
+            let planned = myRows(of: sessionExercise).count
+            if let suggestion = progression.suggestion(for: exercise, plan: sessionExercise, plannedSets: planned) {
+                suggestions[sessionExercise.persistentModelID] = suggestion
+            }
         }
         lastPerformances = performances
+        self.suggestions = suggestions
     }
 
     private func focusFirstPendingSet() {

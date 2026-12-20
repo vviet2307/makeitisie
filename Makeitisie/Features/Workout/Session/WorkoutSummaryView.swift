@@ -4,15 +4,17 @@ import SwiftUI
 /// Shown after "Finish workout". Closing it returns to the Workout tab, which
 /// now shows the next day.
 ///
-/// Besides the totals it shows how much of the rest landed in range, how
-/// the Duo partner's sets lined up with it, and rest-target suggestions to
-/// accept or dismiss.
+/// Besides the totals it shows personal records, the exercises to load
+/// heavier next time, how much of the rest landed in range, how the Duo
+/// partner's sets lined up with it, and rest-target suggestions to accept or
+/// dismiss.
 struct WorkoutSummaryView: View {
     let completed: CompletedWorkout
     let unit: WeightUnit
 
     @Environment(\.dismiss) private var dismiss
     @Bindable private var suggestions: RestSuggestionsModel
+    @State private var isShowingProgressionInfo = false
 
     init(completed: CompletedWorkout, unit: WeightUnit) {
         self.completed = completed
@@ -46,6 +48,7 @@ struct WorkoutSummaryView: View {
                     LabeledContent("Sets", value: "\(summary.completedSets)")
                     LabeledContent("Reps", value: "\(summary.totalReps)")
                     LabeledContent("Volume", value: volumeText)
+                    LabeledContent("PRs hit", value: "\(summary.personalRecords.count)")
                     if let share = summary.restedInRange {
                         LabeledContent("Rested in range", value: "\(share.percent) % · \(share.inRange) of \(share.measured) sets")
                     }
@@ -60,6 +63,12 @@ struct WorkoutSummaryView: View {
                     } footer: {
                         Text("Early: before your minimum rest, so you waited. Long: past your maximum rest. Measured over \(sync.measured) hand-overs.")
                     }
+                }
+
+                PersonalRecordsSection(records: summary.personalRecords, unit: unit)
+
+                IncreasesSection(increases: summary.increases, unit: unit) {
+                    isShowingProgressionInfo = true
                 }
 
                 RestSuggestionsSection(model: suggestions)
@@ -79,6 +88,9 @@ struct WorkoutSummaryView: View {
                 }
             }
             .errorAlert($suggestions.errorAlert)
+            .sheet(isPresented: $isShowingProgressionInfo) {
+                ProgressionInfoView()
+            }
             .navigationTitle("Workout complete")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -109,6 +121,70 @@ struct WorkoutSummaryView: View {
         let sets = line.completedSets == 1 ? "1 set" : "\(line.completedSets) sets"
         guard let best = line.bestSet else { return sets }
         return "\(sets) · best \(PerformedSetFormatter.string(for: best, unit: unit))"
+    }
+}
+
+/// "Bench Press · Best e1RM · 106.7 kg (90 kg × 6)". Hidden without records.
+private struct PersonalRecordsSection: View {
+    let records: [PersonalRecord]
+    let unit: WeightUnit
+
+    var body: some View {
+        if !records.isEmpty {
+            Section("Personal records") {
+                ForEach(Array(records.enumerated()), id: \.offset) { _, record in
+                    Label {
+                        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                            Text(record.exerciseName)
+                                .font(.body.weight(.semibold))
+                            Text(record.detail(unit: unit))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                    } icon: {
+                        Image(systemName: "trophy.fill")
+                            .foregroundStyle(Theme.Palette.personalRecord)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+}
+
+/// "Bench Press → 62.5 kg": exercises flagged for a weight increase, with
+/// a "Why?" link. Hidden when nothing is flagged.
+private struct IncreasesSection: View {
+    let increases: [WorkoutSummary.Increase]
+    let unit: WeightUnit
+    let onWhy: () -> Void
+
+    var body: some View {
+        if !increases.isEmpty {
+            Section {
+                ForEach(Array(increases.enumerated()), id: \.offset) { _, increase in
+                    LabeledContent {
+                        Text(increase.detail(unit: unit))
+                            .monospacedDigit()
+                    } label: {
+                        Label {
+                            Text(increase.exerciseName)
+                        } icon: {
+                            Image(systemName: ProgressionSuggestion.Action.increase.symbolName)
+                                .foregroundStyle(ProgressionSuggestion.Action.increase.tint)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            } header: {
+                Text("Increase next time")
+            } footer: {
+                Button("Why?", action: onWhy)
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: Theme.Size.minimumTapTarget)
+            }
+        }
     }
 }
 

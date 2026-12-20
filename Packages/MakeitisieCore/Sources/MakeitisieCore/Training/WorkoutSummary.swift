@@ -10,11 +10,43 @@ public struct WorkoutSummary: Equatable, Sendable {
         /// Sets without a measured rest (the first of the workout, after a
         /// break) have no entry.
         public var restStatuses: [RestStatus]
+        /// The user's working sets of the exercise in earlier finished
+        /// workouts; personal records are measured against them.
+        public var history: [PerformedSet]
+        /// The engine's suggestion for the next workout, with this one
+        /// counted as the latest.
+        public var next: ProgressionSuggestion?
 
-        public init(name: String, sets: [PerformedSet], restStatuses: [RestStatus] = []) {
+        public init(
+            name: String,
+            sets: [PerformedSet],
+            restStatuses: [RestStatus] = [],
+            history: [PerformedSet] = [],
+            next: ProgressionSuggestion? = nil
+        ) {
             self.name = name
             self.sets = sets
             self.restStatuses = restStatuses
+            self.history = history
+            self.next = next
+        }
+    }
+
+    /// "Bench Press → 62.5 kg": an exercise flagged for more load next time.
+    public struct Increase: Equatable, Sendable {
+        public var exerciseName: String
+        /// The suggested weight; 0 for an unloaded exercise.
+        public var weightKg: Double
+
+        public init(exerciseName: String, weightKg: Double) {
+            self.exerciseName = exerciseName
+            self.weightKg = weightKg
+        }
+
+        /// "62.5 kg", or "Add weight or a harder variation" when unloaded.
+        public func detail(unit: WeightUnit, locale: Locale = .current) -> String {
+            guard weightKg > 0 else { return "Add weight or a harder variation" }
+            return WeightFormatter.string(fromKilograms: weightKg, unit: unit, locale: locale)
         }
     }
 
@@ -57,6 +89,10 @@ public struct WorkoutSummary: Equatable, Sendable {
     public var restedInRange: RestShare?
     /// Duo mode only: how the partner's sets lined up with the user's rest.
     public var duoSync: DuoSyncTally?
+    /// Records set in this workout, in workout order.
+    public var personalRecords: [PersonalRecord]
+    /// Exercises to load heavier next time, in workout order.
+    public var increases: [Increase]
 
     public static func make(
         exercises: [ExerciseInput],
@@ -82,7 +118,14 @@ public struct WorkoutSummary: Equatable, Sendable {
             volumeKg: lines.reduce(0) { $0 + $1.volumeKg },
             exercises: lines,
             restedInRange: restShare(of: exercises.flatMap(\.restStatuses)),
-            duoSync: duoSync
+            duoSync: duoSync,
+            personalRecords: exercises.flatMap { input in
+                PersonalRecords.detect(exerciseName: input.name, sets: input.sets, history: input.history)
+            },
+            increases: exercises.compactMap { input in
+                guard let next = input.next, next.action == .increase else { return nil }
+                return Increase(exerciseName: input.name, weightKg: next.weightKg)
+            }
         )
     }
 

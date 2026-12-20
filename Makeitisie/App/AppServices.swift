@@ -16,12 +16,14 @@ final class AppServices {
     let workouts: WorkoutSessionService
     let partners: PartnerRepository
     let restSuggestions: RestSuggestionService
+    let progression: ProgressionService
     /// Live Activity, rest notification and Live Activity buttons. Inactive
     /// until `restTimer.start()`, which only the app launch calls.
     let restTimer: RestTimerCoordinator
 
-    /// - Parameter defaults: Where the workout timer and dismissed rest
-    ///   suggestions persist; tests pass an isolated suite.
+    /// - Parameter defaults: Where the workout timer, dismissed rest
+    ///   suggestions and the dismissed deload banner persist; tests pass an
+    ///   isolated suite.
     init(context: ModelContext, defaults: UserDefaults = AppGroup.userDefaults, calendar: Calendar = .current) {
         let settings = SettingsRepository(context: context)
         let programs = ProgramRepository(context: context)
@@ -38,14 +40,17 @@ final class AppServices {
             settings: settings
         )
         let sessions = WorkoutSessionRepository(context: context)
+        let progression = ProgressionService(sessions: sessions, defaults: defaults)
         let workouts = WorkoutSessionService(
             context: context,
             sessions: sessions,
             attendance: AttendanceRepository(context: context, calendar: calendar),
             settings: settings,
             programEditing: programEditing,
+            progression: progression,
             timer: WorkoutTimerStore(defaults: defaults)
         )
+        self.progression = progression
         self.workouts = workouts
         self.partners = PartnerRepository(context: context)
         self.restSuggestions = RestSuggestionService(

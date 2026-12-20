@@ -14,8 +14,8 @@ Built in phases; each phase is a working, testable build.
 | 2 | Lift mode: logging, set/rest timer flow, finish summary, session restore, program editor | **Done** |
 | 3 | Live Activity + Dynamic Island, notifications, App Intents buttons | **Done** |
 | 4 | Adaptive rest ranges + Duo mode | **Done** |
-| 5 | Progression engine (unit-tested, rest-aware) + hints | Next |
-| 6 | Progress tab: attendance, streaks, exercise charts, body weight | |
+| 5 | Progression engine (unit-tested, rest-aware) + hints | **Done** |
+| 6 | Progress tab: attendance, streaks, exercise charts, body weight | Next |
 | 7 | Nutrition tab: remaining macros, quick add, saved foods, target calculator | |
 | 8 | Cardio mode, intervals, cardio Live Activity, nutrition link, cardio charts | |
 | 9 | Polish: haptics, empty states, accessibility, light/dark check | |
@@ -77,9 +77,10 @@ What's configured:
 
 - **⌘U** in Xcode runs both suites: `MakeitisieTests` (SwiftData services against an
   in-memory store: import/export, seeding, workouts and their timer, program editing,
-  Duo mode, rest suggestions) and `MakeitisieCoreTests` (domain logic, including what
-  the Live Activity and the rest alerts show, rest advice and suggestions). Tests never
-  start Live Activities or notifications.
+  Duo mode, rest suggestions, progression pre-fill, hints, records and the deload
+  banner) and `MakeitisieCoreTests` (domain logic, including what the Live Activity and
+  the rest alerts show, rest advice and suggestions, the progression engine, personal
+  records and the strength trend). Tests never start Live Activities or notifications.
 - The core package also runs without a simulator:
   `cd Packages/MakeitisieCore && swift test`.
 
@@ -114,7 +115,7 @@ Makeitisie/
   Repositories/   data access: programs, exercises, sessions, partners, attendance,
                   settings
   Services/       workouts + Duo mode + timer, Live Activity + rest alerts, rest
-                  suggestions, program editing, import/export, seeding
+                  suggestions, progression, program editing, import/export, seeding
   Features/       Workout (+ Session, Duo), Programs (+ Editor), Exercises, Progress,
                   Nutrition, Settings (view + view model)
   DesignSystem/   theme tokens and shared components
@@ -129,8 +130,8 @@ docs/             program format, JSON Schema, examples
 ### Decisions worth knowing
 
 - **Pure logic lives in a local Swift package (`MakeitisieCore`).** It can't import
-  SwiftUI or SwiftData, so rules (rest ranges, defaults, program format, and later the
-  progression engine, nutrition and cardio calculators) stay testable in milliseconds
+  SwiftUI or SwiftData, so rules (rest ranges, defaults, program format, the
+  progression engine, and later nutrition and cardio calculators) stay testable in milliseconds
   with `swift test`, and can be swapped or tuned without touching the UI.
 - **Views never touch `ModelContext`.** View models call small `@MainActor`
   repositories and services, injected through `AppServices`. No `@Query` in views.
@@ -165,8 +166,8 @@ docs/             program format, JSON Schema, examples
 ### Lift mode
 
 - **One focused set at a time.** It shows big steppers (weight, reps), optional RIR and
-  **Log set**. Rows are pre-filled from the last finished workout, so a set that went
-  as planned is one tap. Logging moves focus to the next set; tap any row to edit it.
+  **Log set**. Your rows are pre-filled from the progression suggestion (see
+  Progression), so a set that goes as planned is one tap. Logging moves focus to the next set; tap any row to edit it.
 - **Weight steps on the display unit's grid** (`WeightStepper`): + on 135 lb gives
   140 lb even though kg is stored. Changing the weight while logging carries it forward
   to the next planned rows that still had the old weight.
@@ -232,7 +233,7 @@ docs/             program format, JSON Schema, examples
 - **Short rest on a compound.** Tapping **Start set** before the range minimum on a
   compound lift shows "Short rest, expect fewer reps" for a few seconds, with a warning
   haptic. The set starts anyway; its `restStatus` is recorded as *under*, which the
-  progression engine (Phase 5) uses to tell a rest-caused miss from a strength failure.
+  progression engine uses to tell a rest-caused miss from a strength failure.
 - **Long-rest nudge outside the app.** A second notification fires at the range
   maximum ("Rest is long · Start your next set: …") when the maximum is later than the
   countdown target. While the app is open it stays silent: the timer already says it.
@@ -273,13 +274,54 @@ docs/             program format, JSON Schema, examples
   completion time, which the summary turns into "Alex finished early: once · ran long:
   twice" (`DuoSyncTally`).
 - **Your numbers stay yours.** Partner sets never feed your pre-fill, rest data,
-  summary totals, rest suggestions or (from Phase 5) progression; tests cover this.
+  summary totals, rest suggestions or progression; tests cover this.
 - **Lock Screen.** In Duo mode the Live Activity header says whose turn it is, and the
   second line reads "Alex's set · 0:42" while they lift, or "Your rest · 1:15 / 2:00"
   on your turn.
 - **Turning it off** (**⋯** → **Train alone**) deletes the partner's planned rows and
   keeps the sets they logged. Adding a set in Duo mode adds one for each of you;
   removing one of yours also removes their matching planned row.
+
+### Progression
+
+Double progression, rest-aware, for training in a calorie deficit
+(`ProgressionEngine`, pure and tested). It reads your working sets of the exercise
+from your last finished workouts (warm-ups and partner sets never count) and returns
+a suggestion, a one-line reason and the rows to pre-fill. The first matching rule wins:
+
+| Last workout | Tag | Next workout |
+|---|---|---|
+| A set under the range minimum after a normal rest, in this **and** the previous workout | ⬇️ Drop to 55 kg | −10%, rounded to the load increment and at least one increment lighter; reps reset to the bottom |
+| The same, but only once | ➡️ Same weight, aim for more reps | Same weight, +1 rep per set |
+| A set missed its rep target right after a rest under the minimum | ⏱️ Rest longer next set | Same weight and targets; the miss never counts toward a drop |
+| Every planned set at the top of the range, RIR ≥ 1 or not logged | ⬆️ Increase to 62.5 kg | Each set + the load increment; reps reset to the bottom |
+| The top on fewer sets than planned, or at RIR 0 | ➡️ Same weight, finish every set / own these reps | Same weight, top of the range |
+| Anything else inside the range | ➡️ Same weight, aim for more reps | Same weight, +1 rep per set (capped at the top) |
+
+- **Rounding drops to what the plates allow** is a deliberate change from the spec's
+  example: −10% of 60 kg is 54 kg, which 2.5 kg steps can't load, so the suggestion
+  is 55 kg (54 kg with a 1 kg increment).
+- **Short-rest workouts.** A workout whose every set followed a short rest says nothing
+  about strength: it neither counts as a miss nor breaks a run of misses. If the sets
+  with normal rest all reached the minimum, the run resets.
+- **Unloaded exercises** (0 kg) never get load changes: the top of the range says "Add
+  weight or a harder variation"; two misses say "Try an easier variation".
+- **On the card**, a small tag under "Last …". Tap it for the reason and a **Why?**
+  link to a short explainer (also in the workout's **⋯** menu). During a workout, a set
+  that misses its target right after a short rest switches the tag to "⏱️ Rest longer
+  next set" until the next set is logged.
+- **Pre-fill.** Your rows start with the suggestion's weight and target reps; without
+  history (or a valid plan) they fall back to last time's sets, or empty at the bottom
+  of the range. Partner rows always repeat the partner's own last workout.
+- **Finish summary.** "PRs hit" with the list (heaviest weight; most reps at that
+  weight or heavier; best e1RM by Epley), measured against all earlier finished
+  workouts, so an exercise's first workout sets the baseline. "Increase next time"
+  lists the exercises the engine would load heavier, counting this workout.
+- **Deload week.** When the best e1RM fell in each of the last 3 workouts (dips under
+  0.5% are noise) on more than half of the lifts trained in the last 28 days (at least
+  3 of them), the Workout tab suggests a lighter week and mentions fatigue or too steep
+  a deficit. **Dismiss** hides it until your next finished workout (stored in
+  `UserDefaults`, no schema change).
 
 ### Program import/export
 
@@ -288,6 +330,44 @@ See [docs/PROGRAM_FORMAT.md](docs/PROGRAM_FORMAT.md). Programs → Import accept
 only on confirmation. A program's Export menu shares a `.json` file or copies the JSON.
 **Copy AI prompt** puts a description of the format on the clipboard, ready to paste
 into an AI assistant along with your goals.
+
+## Testing Phase 5
+
+All of this works in the simulator. Bench Press on Upper A is 3 × 6–10 with a
+2:00–4:00 rest; tip from Phase 4: shorten its rest range in the program editor to
+test faster.
+
+1. **First workout = baseline.** Start Upper A, log Bench Press 60 kg × 10, 10, 10.
+   Finish:
+   the summary shows **PRs hit 0** and, under **Increase next time**, "Barbell Bench
+   Press → 62.5 kg". Tap **Why?** for the explainer.
+2. **Increase.** Start Upper A again (Workout → **Train another day** → Upper A). Bench
+   Press rows are 62.5 kg × 6 and the card shows **⬆️ Increase to 62.5 kg**; tap it for
+   "Every set reached 10 reps with reps in reserve…".
+3. **Personal records.** Log 62.5 kg × 8, 8, 7 and finish: the summary lists
+   **Heaviest weight · 62.5 kg × 8** and **Best e1RM**, and Increase next time is empty.
+4. **Same weight, more reps.** Next Upper A: the tag is **➡️ Same weight, aim for more
+   reps** and the targets are one rep higher than last time (9, 9, 8).
+5. **Live short-rest hint.** Log the first set, wait about 20 seconds (gaps under 10 s
+   don't count as rest), tap **Start set** on the next one (you'll see "Short rest,
+   expect fewer reps") and log fewer reps than the target. The tag switches to **⏱️ Rest longer next set**; tap it for "Missed reps
+   after a short rest. Rest longer next set." Log the next set after a normal rest and
+   it switches back.
+6. **No drop for short rests.** Finish that workout. The next Upper A shows **⏱️ Rest
+   longer next set** with the same weight, not a drop.
+7. **Drop.** In two Upper A workouts in a row, log Bench Press under 6 reps after
+   normal rests. After the first, the tag is ➡️; after the second, **⬇️ Drop to 57.5
+   kg** (−10% of 62.5 kg, rounded to 2.5 kg) and the rows are pre-filled with it.
+8. **Fewer sets or RIR 0.** Log only one set at the top of the range: next time says
+   **Same weight, finish every set**. Log every set at the top with RIR 0: **Same
+   weight, own these reps**.
+9. **Duo.** In a Duo workout, Alex's sets (even at the top of the range) never change
+   your tag or pre-fill, and Alex's rows still repeat Alex's last workout.
+10. **Deload banner.** Hard to reach by hand (four declining workouts on three lifts
+    within 28 days); `ProgressionServiceTests.deloadWeek` covers it. If you do reach
+    it, **Dismiss** hides it until the next finished workout.
+11. **Pounds.** Settings → Units → lb: tags and the summary show pounds (62.5 kg →
+    137.79 lb).
 
 ## Testing Phase 4
 

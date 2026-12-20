@@ -48,8 +48,10 @@ enum WorkoutSessionError: LocalizedError, Equatable {
 /// attendance) or discard.
 ///
 /// Planned set rows are stored from the start (`completedAt == nil`), so an
-/// interrupted workout is restored exactly as it was. Every change is saved
-/// immediately and atomically.
+/// interrupted workout is restored exactly as it was. The user's rows are
+/// pre-filled from the progression engine's suggestion (or the last
+/// performance when it has none). Every change is saved immediately and
+/// atomically.
 ///
 /// Duo mode adds a partner row next to each of the user's rows (same
 /// `setIndex`). Partner rows never feed the user's pre-fill, rest data or
@@ -64,6 +66,7 @@ final class WorkoutSessionService {
     private let attendance: AttendanceRepository
     private let settings: SettingsRepository
     private let programEditing: ProgramEditingService
+    private let progression: ProgressionService
 
     init(
         context: ModelContext,
@@ -71,6 +74,7 @@ final class WorkoutSessionService {
         attendance: AttendanceRepository,
         settings: SettingsRepository,
         programEditing: ProgramEditingService,
+        progression: ProgressionService,
         timer: WorkoutTimerStore
     ) {
         self.context = context
@@ -78,6 +82,7 @@ final class WorkoutSessionService {
         self.attendance = attendance
         self.settings = settings
         self.programEditing = programEditing
+        self.progression = progression
         self.timer = timer
     }
 
@@ -101,7 +106,7 @@ final class WorkoutSessionService {
     }
 
     /// Creates the workout for `day` with every planned set pre-filled from
-    /// the last time each exercise was done, and starts the clock.
+    /// each exercise's progression suggestion, and starts the clock.
     @discardableResult
     func start(day: ProgramDay, now: Date = .now) throws -> WorkoutSession {
         guard try sessions.activeSession() == nil else { throw WorkoutSessionError.sessionInProgress }
@@ -136,7 +141,8 @@ final class WorkoutSessionService {
 
     /// Ends the workout: unlogged rows and untouched exercises are dropped,
     /// the program moves to the day after the one trained, and the day counts
-    /// as a lift day for attendance.
+    /// as a lift day for attendance. The summary lists personal records and
+    /// the exercises to load heavier next time.
     @discardableResult
     func finish(_ session: WorkoutSession, now: Date = .now) throws -> WorkoutSummary {
         guard !session.isFinished else { throw WorkoutSessionError.sessionFinished }
@@ -145,7 +151,7 @@ final class WorkoutSessionService {
         }
         let startedAt = session.startedAt ?? session.date
         let summary = WorkoutSummary.make(
-            exercises: summaryInputs(for: session),
+            exercises: summaryInputs(for: session, finishedAt: now),
             startedAt: startedAt,
             endedAt: now,
             duoSync: duoSync(in: session)
@@ -536,8 +542,7 @@ final class WorkoutSessionService {
     }
 
     private func insertPlannedSets(count: Int, into sessionExercise: SessionExercise, exercise: Exercise) {
-        let history = sessions.lastPerformance(of: exercise)?.sets ?? []
-        let rows = SetPrefill.rows(count: count, repRange: sessionExercise.repRange, lastPerformance: history)
+        let rows = plannedRows(count: count, for: sessionExercise, exercise: exercise)
         for (index, row) in rows.enumerated() {
             let set = LoggedSet(setIndex: index, weightKg: row.weightKg, targetReps: row.targetReps)
             context.insert(set)
@@ -548,13 +553,22 @@ final class WorkoutSessionService {
 
     private func refillPlannedSets(of sessionExercise: SessionExercise, with exercise: Exercise) {
         let pending = rows(of: sessionExercise, by: .me).filter { !$0.isCompleted }
-        let history = sessions.lastPerformance(of: exercise)?.sets ?? []
-        let rows = SetPrefill.rows(count: pending.count, repRange: sessionExercise.repRange, lastPerformance: history)
+        let rows = plannedRows(count: pending.count, for: sessionExercise, exercise: exercise)
         for (set, row) in zip(pending, rows) {
             set.weightKg = row.weightKg
             set.targetReps = row.targetReps
             set.exercise = exercise
         }
+    }
+
+    /// The user's planned rows: the progression suggestion, or the last
+    /// performance repeated when the engine has none (no usable history).
+    private func plannedRows(count: Int, for sessionExercise: SessionExercise, exercise: Exercise) -> [PrefilledSet] {
+        if let suggestion = progression.suggestion(for: exercise, plan: sessionExercise, plannedSets: count) {
+            return suggestion.rows
+        }
+        let history = sessions.lastPerformance(of: exercise)?.sets ?? []
+        return SetPrefill.rows(count: count, repRange: sessionExercise.repRange, lastPerformance: history)
     }
 
     /// Partner rows for each of the user's rows that has none yet.
@@ -733,23 +747,64 @@ final class WorkoutSessionService {
         program.nextDayIndex = (index + 1) % days.count
     }
 
-    /// The user's working sets only: partner sets never count.
-    private func summaryInputs(for session: WorkoutSession) -> [WorkoutSummary.ExerciseInput] {
-        var inputs: [WorkoutSummary.ExerciseInput] = []
+    /// One exercise's completed sets in the workout being finished.
+    private struct SummaryGroup {
+        let exercise: Exercise?
+        let name: String
+        /// The workout slot it was first done in: ranges and increment.
+        let plan: SessionExercise
+        /// The user's rows in that slot, logged or not.
+        let plannedSets: Int
+        var sets: [LoggedSet]
+
+        /// Sets are grouped by exercise; a set whose exercise was deleted
+        /// falls back to its name.
+        enum Key: Hashable {
+            case exercise(PersistentIdentifier)
+            case name(String)
+        }
+    }
+
+    /// The user's working sets only: partner sets never count. One entry
+    /// per exercise in workout order, with its earlier sets (for records)
+    /// and the suggestion for next time.
+    private func summaryInputs(for session: WorkoutSession, finishedAt: Date) -> [WorkoutSummary.ExerciseInput] {
+        var groups: [SummaryGroup] = []
+        var groupIndex: [SummaryGroup.Key: Int] = [:]
         for sessionExercise in session.orderedExercises {
-            for set in rows(of: sessionExercise, by: .me) where set.isCompleted && !set.isWarmup {
-                let name = set.exercise?.name ?? sessionExercise.exercise?.name ?? "Exercise"
-                let performed = PerformedSet(weightKg: set.weightKg, reps: set.achievedReps ?? 0, rir: set.rir)
-                let statuses = set.restStatus.map { [$0] } ?? []
-                if let last = inputs.indices.last, inputs[last].name == name {
-                    inputs[last].sets.append(performed)
-                    inputs[last].restStatuses += statuses
+            let mine = rows(of: sessionExercise, by: .me)
+            for set in mine where set.isCompleted && !set.isWarmup {
+                let exercise = set.exercise ?? sessionExercise.exercise
+                let name = exercise?.name ?? "Exercise"
+                let key = exercise.map { SummaryGroup.Key.exercise($0.persistentModelID) } ?? .name(name)
+                if let index = groupIndex[key] {
+                    groups[index].sets.append(set)
                 } else {
-                    inputs.append(WorkoutSummary.ExerciseInput(name: name, sets: [performed], restStatuses: statuses))
+                    groupIndex[key] = groups.count
+                    groups.append(SummaryGroup(exercise: exercise, name: name, plan: sessionExercise, plannedSets: mine.count, sets: [set]))
                 }
             }
         }
-        return inputs
+        return groups.map { group in
+            let performed = group.sets.map(WorkoutSessionRepository.performedSet)
+            let statuses = group.sets.compactMap(\.restStatus)
+            guard let exercise = group.exercise else {
+                return WorkoutSummary.ExerciseInput(name: group.name, sets: performed, restStatuses: statuses)
+            }
+            return WorkoutSummary.ExerciseInput(
+                name: group.name,
+                sets: performed,
+                restStatuses: statuses,
+                history: progression.recordHistory(of: exercise),
+                next: progression.nextSuggestion(
+                    for: exercise,
+                    plan: group.plan,
+                    plannedSets: group.plannedSets,
+                    current: group.sets,
+                    finishedAt: finishedAt
+                )
+            )
+        }
     }
 
     /// How the partner's sets lined up with the user's rests: each partner
