@@ -15,8 +15,8 @@ Built in phases; each phase is a working, testable build.
 | 3 | Live Activity + Dynamic Island, notifications, App Intents buttons | **Done** |
 | 4 | Adaptive rest ranges + Duo mode | **Done** |
 | 5 | Progression engine (unit-tested, rest-aware) + hints | **Done** |
-| 6 | Progress tab: attendance, streaks, exercise charts, body weight | Next |
-| 7 | Nutrition tab: remaining macros, quick add, saved foods, target calculator | |
+| 6 | Progress tab: attendance, streaks, exercise charts, body weight | **Done** |
+| 7 | Nutrition tab: remaining macros, quick add, saved foods, target calculator | Next |
 | 8 | Cardio mode, intervals, cardio Live Activity, nutrition link, cardio charts | |
 | 9 | Polish: haptics, empty states, accessibility, light/dark check | |
 
@@ -77,10 +77,11 @@ What's configured:
 
 - **⌘U** in Xcode runs both suites: `MakeitisieTests` (SwiftData services against an
   in-memory store: import/export, seeding, workouts and their timer, program editing,
-  Duo mode, rest suggestions, progression pre-fill, hints, records and the deload
-  banner) and `MakeitisieCoreTests` (domain logic, including what the Live Activity and
-  the rest alerts show, rest advice and suggestions, the progression engine, personal
-  records and the strength trend). Tests never start Live Activities or notifications.
+  Duo mode, rest suggestions, progression pre-fill, hints, records, the deload
+  banner, attendance marks, weigh-ins and exercise history) and `MakeitisieCoreTests`
+  (domain logic, including what the Live Activity and the rest alerts show, rest advice
+  and suggestions, the progression engine, personal records, the strength trend, the
+  attendance calendar and streaks, exercise progress and the body-weight trend). Tests never start Live Activities or notifications.
 - The core package also runs without a simulator:
   `cd Packages/MakeitisieCore && swift test`.
 
@@ -113,9 +114,10 @@ Makeitisie/
   Models/         SwiftData @Model types (schema V1)
   Persistence/    versioned schema, migration plan, container (App Group store)
   Repositories/   data access: programs, exercises, sessions, partners, attendance,
-                  settings
+                  body weight, settings
   Services/       workouts + Duo mode + timer, Live Activity + rest alerts, rest
-                  suggestions, progression, program editing, import/export, seeding
+                  suggestions, progression, progress, program editing,
+                  import/export, seeding
   Features/       Workout (+ Session, Duo), Programs (+ Editor), Exercises, Progress,
                   Nutrition, Settings (view + view model)
   DesignSystem/   theme tokens and shared components
@@ -154,9 +156,9 @@ docs/             program format, JSON Schema, examples
   run once, and a deleted default program is never re-created.
 - **Nutrition targets are versioned** (`effectiveFrom`), so past days are judged
   against the targets that applied then.
-- **Planned weekdays** are stored in settings (default Mon/Tue/Thu/Fri). Attendance
-  needs them to mark "planned but missed" days, and gym reminders need them to fire on
-  planned days.
+- **Planned weekdays** are stored in settings (default Mon/Tue/Thu/Fri, editable under
+  Settings → Training → Planned days). Attendance needs them to mark "planned but
+  missed" days, and gym reminders need them to fire on planned days.
 - **A store that can't be opened shows an error screen** instead of crashing, and is
   never deleted automatically.
 - **Every change is one atomic save.** Services wrap each operation in
@@ -323,6 +325,44 @@ a suggestion, a one-line reason and the rows to pre-fill. The first matching rul
   a deficit. **Dismiss** hides it until your next finished workout (stored in
   `UserDefaults`, no schema change).
 
+### Progress tab
+
+- **Attendance calendar**, one month at a time, weeks starting on your locale's first
+  weekday. The arrows go back to the first month with a mark or with tracking, never
+  past the current month. Icons: dumbbell = lift, runner = cardio, heart bolt = both,
+  moon = rest or skipped, red ✕ = missed, small ring = planned. Today is outlined.
+- **"Missed" is derived, never stored**: a planned weekday in the past with no
+  training and no rest mark. Days before the app's first launch are never missed, and
+  today stays pending until it ends. Changing your planned days re-reads every day.
+- **Marking.** Tap any day up to today: **Went: lift / cardio / lift + cardio**,
+  **Rest or skipped**, or **Clear mark**. A day with a logged workout stays a gym day:
+  it can't become a rest day or be cleared, and the only option is **Also did
+  cardio**. Future days can't be tapped.
+- **Streak** counts gym days in a row; only a missed planned day breaks it (rest days
+  and unplanned days are skipped, and today never breaks it). **Best** is the longest
+  run ever. **This week** is gym days against your weekly target.
+- **Exercises**: every exercise with a finished workout, most recent first, with the
+  latest best e1RM (or the most reps in a set for bodyweight work). The detail screen
+  charts **e1RM**, **Top set** (line) and **Volume** (bars) per workout, or **Reps**
+  for exercises logged at 0 kg; touch and drag for a read-out. Below: best e1RM,
+  average rest between sets and the share of rests inside the range (the rest before a
+  workout's first set is left out: it includes moving stations), then every workout
+  with its sets and PR badges. Only your own finished working sets count.
+- **Body weight**: latest, 7-day average, change of the average since the first
+  weigh-in, and weekly rate (least-squares slope over the last 4 weeks; needs a week of
+  weigh-ins). The detail chart (1M / 3M / 6M / All) shows daily weigh-ins as grey dots
+  under the 7-day average in blue, with the full list below (swipe to delete).
+  **Log weight** uses steppers, never the keyboard: ±0.1 kg / ±0.2 lb (hold to
+  repeat) and ±1 kg / ±2 lb, pre-filled with the last weigh-in, with a date up to
+  today. One weigh-in per day: logging a day again replaces it. Valid range 20–400 kg.
+- Charts need two points; with one, the value shows with a "log one more" note.
+  Single-series charts use one blue (its own lighter step in dark mode); the
+  two-series body-weight chart has a legend.
+- Weigh-ins go through a `BodyWeightSource` protocol, so a HealthKit source can
+  replace manual entry later without touching the screens. Cardio progress shows a
+  note until cardio logging arrives. No schema change: Phase 6 reads the existing
+  `AttendanceDay`, `BodyWeightEntry` and workout records.
+
 ### Program import/export
 
 See [docs/PROGRAM_FORMAT.md](docs/PROGRAM_FORMAT.md). Programs → Import accepts a
@@ -330,6 +370,47 @@ See [docs/PROGRAM_FORMAT.md](docs/PROGRAM_FORMAT.md). Programs → Import accept
 only on confirmation. A program's Export menu shares a `.json` file or copies the JSON.
 **Copy AI prompt** puts a description of the format on the clipboard, ready to paste
 into an AI assistant along with your goals.
+
+## Testing Phase 6
+
+All of this works in the simulator.
+
+1. **Planned days.** Progress → gear → Training → **Planned days**: Mon, Tue, Thu and
+   Fri are on (in your locale's week order). Tap a day to toggle it.
+2. **Fresh calendar.** Progress shows this month. Days before your first launch are
+   dimmed (not tracked, never missed), today is outlined, and planned days ahead show
+   a small ring. **Exercises** asks you to finish a workout; **Body weight** has no
+   weigh-ins yet.
+3. **A workout makes a gym day.** Finish any workout, open Progress: today shows the
+   dumbbell, **Streak 1 day**, **This week 1 / 4**.
+4. **Logged days stay gym days.** Tap today: the dialog says it has a logged workout
+   and offers only **Also did cardio**. Tap it: the icon changes to lift + cardio.
+5. **Manual marks.** Tap an earlier day (one before your first launch works too: the
+   left arrow then reaches its month) → **Went: lift**. Tap it again → **Rest or
+   skipped** (moon), then **Clear mark**. Days after today don't respond.
+6. **Missed days and streaks.** Missed days appear from the day after your first
+   launch: a planned day that passes without training or a rest mark turns red ✕ and
+   resets the streak; marking it as rest joins the runs again. To check without
+   waiting, run `ProgressTests` and `AttendanceStatsTests` (⌘U), or on an iPhone move
+   the date forward in iOS Settings → General → Date & Time.
+7. **Exercise charts.** After one Bench Press workout, Progress → Exercises → Barbell
+   Bench Press shows the value and "Log another workout to see a trend". After a
+   second one: an e1RM line, **Top set** and **Volume** (bars); drag across the chart
+   for a read-out. History shows each workout with **Weight PR** / **e1RM PR** badges
+   when it beat everything before, plus average rest and **Rested in range**.
+8. **Bodyweight exercises.** Log an exercise at 0 kg twice: its screen charts
+   **Reps** only and the list shows "12 reps" instead of an e1RM.
+9. **Log weight.** Body weight → **Log weight**: the stepper starts at 80.0 kg (later:
+   your last weigh-in); tap or hold ±, or jump ±1 kg, then **Save** (two taps from the
+   tab). Log today again with another value: the list keeps one entry for today.
+10. **Trend.** Log weigh-ins on earlier dates (date picker) across more than a week:
+    the card shows the 7-day average, change and **Weekly rate**; the detail chart
+    shows grey dots under the blue average line with a legend. Switch 1M / 3M / 6M /
+    All, and swipe an entry to delete it.
+11. **Pounds.** Settings → Units → lb: body weight shows pounds and steps by 0.2 lb
+    (±2 lb jumps); strength charts and badges switch too.
+12. **Light and dark.** Settings → Appearance: the chart blue switches to its own
+    step for each mode, and the calendar colours stay readable.
 
 ## Testing Phase 5
 

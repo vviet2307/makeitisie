@@ -17,6 +17,10 @@ final class AppServices {
     let partners: PartnerRepository
     let restSuggestions: RestSuggestionService
     let progression: ProgressionService
+    /// Attendance, trained exercises and their history for the Progress tab.
+    let progress: ProgressService
+    /// Weigh-ins; manual entry for now.
+    let bodyWeight: any BodyWeightSource
     /// Live Activity, rest notification and Live Activity buttons. Inactive
     /// until `restTimer.start()`, which only the app launch calls.
     let restTimer: RestTimerCoordinator
@@ -40,11 +44,12 @@ final class AppServices {
             settings: settings
         )
         let sessions = WorkoutSessionRepository(context: context)
+        let attendance = AttendanceRepository(context: context, calendar: calendar)
         let progression = ProgressionService(sessions: sessions, defaults: defaults)
         let workouts = WorkoutSessionService(
             context: context,
             sessions: sessions,
-            attendance: AttendanceRepository(context: context, calendar: calendar),
+            attendance: attendance,
             settings: settings,
             programEditing: programEditing,
             progression: progression,
@@ -52,6 +57,8 @@ final class AppServices {
         )
         self.progression = progression
         self.workouts = workouts
+        self.progress = ProgressService(sessions: sessions, attendance: attendance, settings: settings, calendar: calendar)
+        self.bodyWeight = BodyWeightRepository(context: context, calendar: calendar)
         self.partners = PartnerRepository(context: context)
         self.restSuggestions = RestSuggestionService(
             sessions: sessions,

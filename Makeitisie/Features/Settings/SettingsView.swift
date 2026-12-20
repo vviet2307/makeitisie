@@ -2,9 +2,9 @@ import MakeitisieCore
 import SwiftUI
 import UIKit
 
-/// App settings available so far: appearance, units, training defaults and
-/// the rest alert. Rest ranges, cardio, nutrition and reminder settings join
-/// in their phases.
+/// App settings available so far: appearance, units, training defaults,
+/// planned gym days and the rest alert. Rest ranges, cardio, nutrition and
+/// reminder settings join in their phases.
 struct SettingsView: View {
     @State private var viewModel: SettingsViewModel
     @Environment(\.openURL) private var openURL
@@ -47,10 +47,13 @@ struct SettingsView: View {
                     LabeledContent("Gym days per week", value: "\(viewModel.weeklyGymTarget)")
                 }
                 .frame(minHeight: Theme.Size.minimumTapTarget)
+                WeekdayPicker(selection: viewModel.plannedWeekdays) { weekday in
+                    viewModel.togglePlannedWeekday(weekday)
+                }
             } header: {
                 Text("Training")
             } footer: {
-                Text("Increments apply to new exercises and to imported programs that don't set their own. Each exercise can still use its own increment, including 1.25 kg micro-plates.")
+                Text("Increments apply to new exercises and to imported programs that don't set their own. Each exercise can still use its own increment, including 1.25 kg micro-plates. A planned day without training or a rest mark shows as missed in Progress.")
             }
 
             Section {
@@ -107,6 +110,53 @@ struct SettingsView: View {
         let version = info?["CFBundleShortVersionString"] as? String ?? "–"
         let build = info?["CFBundleVersion"] as? String ?? "–"
         return "\(version) (\(build))"
+    }
+}
+
+/// "Planned days": seven toggles in the locale's week order.
+private struct WeekdayPicker: View {
+    let selection: Set<Int>
+    let onToggle: (Int) -> Void
+
+    private let calendar = Calendar.current
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            Text("Planned days")
+            HStack(spacing: Theme.Spacing.xxs) {
+                ForEach(calendar.orderedWeekdays, id: \.self) { weekday in
+                    dayButton(weekday)
+                }
+            }
+        }
+        .padding(.vertical, Theme.Spacing.xxs)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    private func dayButton(_ weekday: Int) -> some View {
+        let isPlanned = selection.contains(weekday)
+        return Button {
+            onToggle(weekday)
+        } label: {
+            Text(symbol(for: weekday, in: calendar.veryShortStandaloneWeekdaySymbols))
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: Theme.Size.minimumTapTarget)
+                .foregroundStyle(isPlanned ? Color(.systemBackground) : Color.primary)
+                .background(
+                    isPlanned ? Color.accentColor : Theme.Palette.controlBackground,
+                    in: RoundedRectangle(cornerRadius: Theme.Radius.tag, style: .continuous)
+                )
+                .contentShape(Rectangle())
+        }
+        // Plain style: in a Form row, each button gets its own tap.
+        .buttonStyle(.plain)
+        .accessibilityLabel(symbol(for: weekday, in: calendar.standaloneWeekdaySymbols))
+        .accessibilityValue(isPlanned ? "Planned" : "Not planned")
+        .accessibilityAddTraits(isPlanned ? .isSelected : [])
+    }
+
+    private func symbol(for weekday: Int, in symbols: [String]) -> String {
+        symbols.indices.contains(weekday - 1) ? symbols[weekday - 1] : "\(weekday)"
     }
 }
 

@@ -23,8 +23,8 @@ final class StepEntry {
     }
 }
 
-/// A body-weight weigh-in. Several per day are allowed; charts use a 7-day
-/// moving average.
+/// A body-weight weigh-in. `BodyWeightRepository` keeps one per calendar
+/// day (logging again replaces it); charts add a 7-day moving average.
 @Model
 final class BodyWeightEntry {
     var date: Date = Date.now

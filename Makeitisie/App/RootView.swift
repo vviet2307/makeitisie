@@ -22,7 +22,7 @@ struct RootView: View {
                 .tabItem { Label("Workout", systemImage: "dumbbell.fill") }
                 .tag(AppTab.workout)
 
-            ProgressTabView()
+            ProgressTabView(services: services)
                 .tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }
                 .tag(AppTab.progress)
 

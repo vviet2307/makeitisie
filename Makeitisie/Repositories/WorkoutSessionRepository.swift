@@ -9,6 +9,25 @@ struct LastPerformance: Equatable {
     let sets: [PerformedSet]
 }
 
+/// An exercise the user has finished workouts with, for the Progress list.
+struct TrainedExercise: Identifiable {
+    let exercise: Exercise
+    /// The most recent finished workout with it.
+    let latest: LastPerformance
+
+    var id: PersistentIdentifier { exercise.persistentModelID }
+
+    /// Best estimated 1RM in the latest workout; `nil` for bodyweight work.
+    var latestEstimateKg: Double? {
+        latest.sets.compactMap(\.estimatedOneRepMaxKg).max()
+    }
+
+    /// Most reps in one set of the latest workout.
+    var latestBestReps: Int {
+        latest.sets.map(\.reps).max() ?? 0
+    }
+}
+
 /// Reads workout sessions and exercise history.
 @MainActor
 final class WorkoutSessionRepository {
@@ -73,6 +92,24 @@ final class WorkoutSessionRepository {
     /// personal records are measured against them.
     func performedSets(of exercise: Exercise) -> [PerformedSet] {
         finishedSessions(in: mySets(of: exercise)).flatMap { $0.sets.map(Self.performedSet) }
+    }
+
+    /// Every exercise with a finished workout (archived ones included: their
+    /// history stays), most recently trained first.
+    func trainedExercises() throws -> [TrainedExercise] {
+        try context.fetch(FetchDescriptor<Exercise>())
+            .compactMap { exercise in
+                lastPerformance(of: exercise).map { TrainedExercise(exercise: exercise, latest: $0) }
+            }
+            .sorted { $0.latest.date > $1.latest.date }
+    }
+
+    /// Every finished workout with `exercise`, newest first, with rests, for
+    /// its progress charts and history.
+    func progressHistory(of exercise: Exercise) -> [ExerciseProgress.SessionRecord] {
+        finishedSessions(in: mySets(of: exercise)).map { group in
+            ExerciseProgress.SessionRecord(date: group.endedAt, sets: group.sets.map(Self.progressSet))
+        }
     }
 
     /// Best estimated 1RM per finished session for each exercise the user
@@ -150,6 +187,16 @@ final class WorkoutSessionRepository {
 
     static func performedSet(_ set: LoggedSet) -> PerformedSet {
         PerformedSet(weightKg: set.weightKg, reps: set.achievedReps ?? 0, rir: set.rir)
+    }
+
+    static func progressSet(_ set: LoggedSet) -> ExerciseProgress.SetRecord {
+        ExerciseProgress.SetRecord(
+            weightKg: set.weightKg,
+            reps: set.achievedReps ?? 0,
+            rir: set.rir,
+            restBefore: set.restBefore,
+            restStatus: set.restStatus
+        )
     }
 
     static func progressionSet(_ set: LoggedSet) -> ProgressionSet {

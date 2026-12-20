@@ -88,6 +88,23 @@ final class SettingsViewModel {
         }
     }
 
+    /// Planned gym days, `Calendar` weekday numbers (1 = Sunday). A planned
+    /// day without training or a rest mark shows as missed.
+    var plannedWeekdays: Set<Int> {
+        Set(settings?.plannedWeekdays ?? [])
+    }
+
+    func togglePlannedWeekday(_ weekday: Int) {
+        guard (1...7).contains(weekday) else { return }
+        var days = plannedWeekdays
+        if days.contains(weekday) {
+            days.remove(weekday)
+        } else {
+            days.insert(weekday)
+        }
+        update { $0.plannedWeekdays = days.sorted() }
+    }
+
     /// Notification when a rest reaches its target. Turning it on asks for
     /// permission if iOS has never asked.
     var restAlertsEnabled: Bool {

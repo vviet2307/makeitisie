@@ -1,5 +1,6 @@
 import MakeitisieCore
 import SwiftUI
+import UIKit
 
 /// Design tokens. Dark-first, high contrast, generous spacing, big targets.
 enum Theme {
@@ -41,8 +42,40 @@ enum Theme {
         static let progressionIncrease = Color.green
         static let progressionHold = Color.blue
         static let progressionDecrease = Color.orange
-        /// Personal records in the summary.
+        /// Personal records in the summary and history.
         static let personalRecord = Color.yellow
+        /// Attendance calendar: trained days and missed planned days.
+        static let attendanceWent = Color.green
+        static let attendanceMissed = Color.red
+        /// The one hue a single-series chart wears; dark mode gets its own
+        /// lighter step for contrast on the dark surface.
+        static let chartSeries = Color(UIColor { traits in
+            traits.userInterfaceStyle == .dark ? UIColor(rgb: 0x338CED) : UIColor(rgb: 0x257DE0)
+        })
+        /// De-emphasised marks under a highlighted series (daily weigh-ins
+        /// under the 7-day average).
+        static let chartMuted = Color(.systemGray)
+    }
+
+    enum Chart {
+        static let height: CGFloat = 220
+        static let lineWidth: CGFloat = 2
+        /// About 8 pt across.
+        static let pointSize: CGFloat = 50
+        static let barWidth: CGFloat = 12
+        static let barCornerRadius: CGFloat = 4
+    }
+}
+
+private extension UIColor {
+    /// `0x257DE0` → opaque sRGB colour.
+    convenience init(rgb: UInt32) {
+        self.init(
+            red: CGFloat((rgb >> 16) & 0xFF) / 255,
+            green: CGFloat((rgb >> 8) & 0xFF) / 255,
+            blue: CGFloat(rgb & 0xFF) / 255,
+            alpha: 1
+        )
     }
 }
 
