@@ -186,9 +186,9 @@ private struct WeekdayPicker: View {
             Text(symbol(for: weekday, in: calendar.veryShortStandaloneWeekdaySymbols))
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: Theme.Size.minimumTapTarget)
-                .foregroundStyle(isPlanned ? Color(.systemBackground) : Color.primary)
+                .foregroundStyle(isPlanned ? Color.white : Color.primary)
                 .background(
-                    isPlanned ? Color.accentColor : Theme.Palette.controlBackground,
+                    isPlanned ? Theme.Palette.accentFill : Theme.Palette.controlBackground,
                     in: RoundedRectangle(cornerRadius: Theme.Radius.tag, style: .continuous)
                 )
                 .contentShape(Rectangle())

@@ -42,7 +42,7 @@ struct DuoTurnBar: View {
                     .frame(minWidth: 150)
             }
             .buttonStyle(.primary(
-                fill: isPartnerTurn ? Color.accentColor : Theme.Palette.partner,
+                fill: isPartnerTurn ? Theme.Palette.accentFill : Theme.Palette.partner,
                 label: isPartnerTurn ? Color.white : Color(.systemBackground)
             ))
             .accessibilityHint("Hands the turn over without logging a set")

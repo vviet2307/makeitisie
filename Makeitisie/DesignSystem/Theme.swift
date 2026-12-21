@@ -61,6 +61,10 @@ enum Theme {
         static let sessionChange = Hue.orange
         /// Problems shown inline, with a warning icon.
         static let error = Hue.red
+        /// The accent behind white text (filled buttons, selected day chips):
+        /// deep red #8B0000 in both modes. `Color.accentColor` is the text
+        /// and icon accent, which is brighter in dark mode.
+        static let accentFill = Color("AccentFill")
         /// Behind white text (the short-rest toast): one deep red that keeps
         /// over 6:1 with white in both modes.
         static let alertFill = Color(UIColor(rgb: 0xC00013))

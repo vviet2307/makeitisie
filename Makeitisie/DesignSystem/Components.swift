@@ -52,12 +52,12 @@ struct FilledButtonLayout {
     static let compact = FilledButtonLayout(fillsWidth: false, minHeight: Theme.Size.minimumTapTarget)
 }
 
-/// The primary action: a filled button. On the accent's deep red the text is
-/// white in both schemes; other fills pass a text colour that inverts with
+/// The primary action: a filled button. On the accent fill's deep red the
+/// text is white in both schemes; other fills pass a text colour that inverts with
 /// the scheme (white on the deeper light-mode fill, black on the bright
 /// dark-mode fill), so every fill the app uses keeps over 4.5:1 with its text.
 struct PrimaryButtonStyle: ButtonStyle {
-    var fill: Color = .accentColor
+    var fill: Color = Theme.Palette.accentFill
     var label: Color = .white
     var layout: FilledButtonLayout = .wide
 
