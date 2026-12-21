@@ -356,6 +356,14 @@ final class WorkoutSessionService {
         timer.update(.idle)
     }
 
+    /// Shows the weight and reps being entered for a planned set on the Lock
+    /// Screen and in the rest alerts, before the set is logged. Only the set
+    /// the running rest leads into appears there.
+    func showDraft(weightKg: Double, reps: Int, for set: LoggedSet) {
+        guard let session = set.sessionExercise?.session else { return }
+        refreshRestTimer(in: session, draft: (set, weightKg, reps))
+    }
+
     // MARK: - Duo mode
 
     /// Trains with `partner` from now on: every exercise gets the partner's
@@ -709,12 +717,20 @@ final class WorkoutSessionService {
     /// Keeps a running rest pointed at the right next set after the
     /// workout's sets or exercises change (shown on the Lock Screen). The
     /// countdown itself is left alone.
-    private func refreshRestTimer(in session: WorkoutSession) {
+    private func refreshRestTimer(
+        in session: WorkoutSession,
+        draft: (set: LoggedSet, weightKg: Double, reps: Int)? = nil
+    ) {
         guard var rest = timer.phase.restTimer else { return }
         let restingAfter = session.sets.first { $0.performedBy == .me && $0.completedAt == rest.startedAt }
         if let next = nextPlannedSet(after: restingAfter, in: session), let nextExercise = next.sessionExercise {
+            var nextSet = plan(for: next, in: nextExercise)
+            if let draft, draft.set.persistentModelID == next.persistentModelID {
+                nextSet.weightKg = draft.weightKg
+                nextSet.reps = draft.reps
+            }
             rest.exerciseName = nextExercise.exercise?.name ?? rest.exerciseName
-            rest.nextSet = plan(for: next, in: nextExercise)
+            rest.nextSet = nextSet
         } else {
             rest.nextSet = nil
         }
