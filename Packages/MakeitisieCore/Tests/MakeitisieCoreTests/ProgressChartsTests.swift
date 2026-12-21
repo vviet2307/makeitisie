@@ -132,7 +132,9 @@ struct ProgressChartsTests {
         let samples = [BodyWeightSample(date: march(5), kg: 90)] + (6...12).map { BodyWeightSample(date: march($0), kg: 80) }
         let trend = BodyWeightTrend.make(samples: samples, calendar: newYork)
         #expect(trend.days.count == 8)
-        #expect(abs(trend.days[6].averageKg - (90 + 80 * 6) / 7) < 1e-9)
+        let expectedAverage: Double = (90.0 + 80.0 * 6.0) / 7.0
+        let difference: Double = abs(trend.days[6].averageKg - expectedAverage)
+        #expect(difference < 1e-9)
         #expect(try #require(trend.latest).averageKg == 80)
     }
 

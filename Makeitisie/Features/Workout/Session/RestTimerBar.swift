@@ -55,55 +55,69 @@ private struct RestCountdownView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let status = rest.status(at: now)
-        let isPastTarget = rest.isPastTarget(at: now)
-        let advice = RestAdvice(rest: rest, partner: partner, at: now)
+        let status: RestStatus = rest.status(at: now)
+        let isPastTarget: Bool = rest.isPastTarget(at: now)
         VStack(spacing: Theme.Spacing.xs) {
-            AdaptiveStack(verticalAlignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(status.timerLabel)
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(status.color)
-                        .textCase(.uppercase)
-                    Text("Next: \(rest.exerciseName)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .adaptiveLineLimit(1)
-                    if let message = advice.message, advice != .goodToGo {
-                        Text(message)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(advice.color)
-                            .adaptiveLineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        Text("Range \(rest.range.formatted)")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                }
-                Spacer(minLength: Theme.Spacing.xs)
-                Text(rest.remaining(at: now).countdownClock)
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(status.color)
-                    .contentTransition(.numericText(countsDown: !isPastTarget))
-            }
-            .accessibilityElement(children: .combine)
-
-            ProgressView(value: min(rest.elapsed(at: now), Double(rest.targetSeconds)), total: Double(max(rest.targetSeconds, 1)))
-                .tint(status.color)
-
+            header(status: status, isPastTarget: isPastTarget)
+            progressBar(status: status)
             controls
         }
-        .haptic(.success, trigger: isPastTarget) { wasPast, isPast in Haptic.turnedOn(wasPast, isPast) }
-        .haptic(.softCue, trigger: status) { previous, current in
-            previous == .under && current == .inRange
+        .modifier(RestHaptics(status: status, isPastTarget: isPastTarget))
+    }
+
+    private func header(status: RestStatus, isPastTarget: Bool) -> some View {
+        AdaptiveStack(verticalAlignment: .center) {
+            labels(status: status)
+            Spacer(minLength: Theme.Spacing.xs)
+            clock(status: status, isPastTarget: isPastTarget)
         }
-        // The gentle nudge when the rest passes the range maximum.
-        .haptic(.warning, trigger: status) { previous, current in
-            previous == .inRange && current == .over
+        .accessibilityElement(children: .combine)
+    }
+
+    private func labels(status: RestStatus) -> some View {
+        let advice = RestAdvice(rest: rest, partner: partner, at: now)
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(status.timerLabel)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(status.color)
+                .textCase(.uppercase)
+            Text("Next: \(rest.exerciseName)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .adaptiveLineLimit(1)
+            adviceLine(advice)
         }
+    }
+
+    @ViewBuilder
+    private func adviceLine(_ advice: RestAdvice) -> some View {
+        if let message = advice.message, advice != .goodToGo {
+            Text(message)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(advice.color)
+                .adaptiveLineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text("Range \(rest.range.formatted)")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+    }
+
+    private func clock(status: RestStatus, isPastTarget: Bool) -> some View {
+        Text(rest.remaining(at: now).countdownClock)
+            .font(.system(size: 40, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(status.color)
+            .contentTransition(.numericText(countsDown: !isPastTarget))
+    }
+
+    private func progressBar(status: RestStatus) -> some View {
+        let total: Double = Double(max(rest.targetSeconds, 1))
+        let value: Double = min(rest.elapsed(at: now), Double(rest.targetSeconds))
+        return ProgressView(value: value, total: total)
+            .tint(status.color)
     }
 
     /// One row; at accessibility text sizes Start set gets its own row above
@@ -157,6 +171,33 @@ private struct RestCountdownView: View {
         }
         .buttonStyle(SecondaryButtonStyle(layout: .gym))
         .accessibilityLabel("Close timer")
+    }
+}
+
+/// The rest timer's haptics: success when the target is reached, a soft cue
+/// when the rest enters its range, and the gentle nudge when it passes the
+/// range maximum.
+private struct RestHaptics: ViewModifier {
+    let status: RestStatus
+    let isPastTarget: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .haptic(.success, trigger: isPastTarget, condition: Self.reachedTarget)
+            .haptic(.softCue, trigger: status, condition: Self.enteredRange)
+            .haptic(.warning, trigger: status, condition: Self.wentOver)
+    }
+
+    nonisolated private static func reachedTarget(_ wasPast: Bool, _ isPast: Bool) -> Bool {
+        Haptic.turnedOn(wasPast, isPast)
+    }
+
+    nonisolated private static func enteredRange(_ previous: RestStatus, _ current: RestStatus) -> Bool {
+        previous == .under && current == .inRange
+    }
+
+    nonisolated private static func wentOver(_ previous: RestStatus, _ current: RestStatus) -> Bool {
+        previous == .inRange && current == .over
     }
 }
 

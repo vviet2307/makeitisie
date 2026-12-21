@@ -189,12 +189,16 @@ struct ProgressTests {
         let first = try #require(trained.first)
         #expect(first.exercise.persistentModelID == bench.persistentModelID)
         #expect(first.latest.sets.allSatisfy { $0.weightKg == 62.5 })
-        #expect(abs(try #require(first.latestEstimateKg) - 62.5 * (1 + 8.0 / 30)) < 1e-9)
+        let latestEstimate: Double = try #require(first.latestEstimateKg)
+        let expectedEstimate: Double = 62.5 * (1.0 + 8.0 / 30.0)
+        #expect(abs(latestEstimate - expectedEstimate) < 1e-9)
 
         let history = progress.progress(of: bench)
         #expect(history.sessions.count == 2)
         #expect(history.sessions.map { $0.sets.map(\.weightKg) } == [[62.5, 62.5, 62.5], [60, 60, 60]])
         #expect(history.sessions.first?.records == [.weight, .estimatedOneRepMax])
-        #expect(history.averageRest == 150)
+        // Sets are logged 150 s apart; rest leaves out the set itself (8 reps, estimated).
+        let expectedRest: TimeInterval = 150 - RestMeasurement.estimatedSetDuration(reps: 8)
+        #expect(history.averageRest == expectedRest)
     }
 }

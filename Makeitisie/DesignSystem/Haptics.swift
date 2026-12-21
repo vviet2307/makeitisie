@@ -48,7 +48,7 @@ enum Haptic: CaseIterable {
 
     /// For `haptic(_:trigger:condition:)`: true when a flag turns on, so an
     /// alert or a notice plays once as it appears and not as it goes away.
-    static func turnedOn(_ old: Bool, _ new: Bool) -> Bool {
+    nonisolated static func turnedOn(_ old: Bool, _ new: Bool) -> Bool {
         !old && new
     }
 }
