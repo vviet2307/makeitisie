@@ -42,6 +42,9 @@ struct ProgramEditorView: View {
             }
 
             Section {
+                if viewModel.days.isEmpty {
+                    EmptyRowText("No days yet. Add the first one below.")
+                }
                 ForEach(viewModel.days) { day in
                     NavigationLink {
                         ProgramDayEditorView(day: day, services: services)
@@ -105,6 +108,7 @@ struct ProgramEditorView: View {
         } message: { day in
             Text("Its \(day.exercises.count) exercises are removed from the program. Past workouts are kept.")
         }
+        .haptic(.delete, trigger: viewModel.deletedCount)
         .errorAlert($viewModel.errorAlert)
     }
 }
@@ -158,6 +162,9 @@ struct ProgramDayEditorView: View {
             }
 
             Section {
+                if viewModel.exercises.isEmpty {
+                    EmptyRowText("No exercises yet. Add the first one below.")
+                }
                 ForEach(viewModel.exercises) { planned in
                     NavigationLink {
                         PlannedExerciseEditorView(planned: planned, services: services)
@@ -209,6 +216,7 @@ struct ProgramDayEditorView: View {
                 viewModel.add(selection.exercise)
             }
         }
+        .haptic(.delete, trigger: viewModel.deletedCount)
         .errorAlert($viewModel.errorAlert)
     }
 }

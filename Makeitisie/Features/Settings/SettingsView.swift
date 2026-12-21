@@ -175,7 +175,7 @@ private struct WeekdayPicker: View {
             }
         }
         .padding(.vertical, Theme.Spacing.xxs)
-        .sensoryFeedback(.selection, trigger: selection)
+        .haptic(.selection, trigger: selection)
     }
 
     private func dayButton(_ weekday: Int) -> some View {

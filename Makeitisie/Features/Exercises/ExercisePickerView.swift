@@ -67,7 +67,18 @@ struct ExercisePickerView: View {
             }
             .overlay {
                 if viewModel.sections.isEmpty, !viewModel.canCreateFromQuery {
-                    ContentUnavailableView.search(text: viewModel.trimmedQuery)
+                    if viewModel.trimmedQuery.isEmpty {
+                        ContentUnavailableView {
+                            Label("No exercises yet", systemImage: "dumbbell")
+                        } description: {
+                            Text("Create one with its muscle, equipment and type.")
+                        } actions: {
+                            Button("New exercise") { isCreating = true }
+                                .buttonStyle(.compactPrimary)
+                        }
+                    } else {
+                        ContentUnavailableView.search(text: viewModel.trimmedQuery)
+                    }
                 }
             }
             .searchable(

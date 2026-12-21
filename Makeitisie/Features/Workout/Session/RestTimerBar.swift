@@ -52,12 +52,14 @@ private struct RestCountdownView: View {
     let onShorten: () -> Void
     let onDismiss: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         let status = rest.status(at: now)
         let isPastTarget = rest.isPastTarget(at: now)
         let advice = RestAdvice(rest: rest, partner: partner, at: now)
         VStack(spacing: Theme.Spacing.xs) {
-            HStack(alignment: .center) {
+            AdaptiveStack(verticalAlignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(status.timerLabel)
                         .font(.caption.weight(.bold))
@@ -66,12 +68,12 @@ private struct RestCountdownView: View {
                     Text("Next: \(rest.exerciseName)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .adaptiveLineLimit(1)
                     if let message = advice.message, advice != .goodToGo {
                         Text(message)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(advice.color)
-                            .lineLimit(2)
+                            .adaptiveLineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         Text("Range \(rest.range.formatted)")
@@ -80,7 +82,7 @@ private struct RestCountdownView: View {
                             .monospacedDigit()
                     }
                 }
-                Spacer()
+                Spacer(minLength: Theme.Spacing.xs)
                 Text(rest.remaining(at: now).countdownClock)
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .monospacedDigit()
@@ -92,45 +94,69 @@ private struct RestCountdownView: View {
             ProgressView(value: min(rest.elapsed(at: now), Double(rest.targetSeconds)), total: Double(max(rest.targetSeconds, 1)))
                 .tint(status.color)
 
-            HStack(spacing: Theme.Spacing.xs) {
-                Button(action: onShorten) {
-                    Text("−15 s")
-                        .frame(minWidth: 48)
-                }
-                .buttonStyle(.bordered)
-                .disabled(!rest.canShorten)
-                .accessibilityLabel("Remove 15 seconds")
-
-                Button(action: onExtend) {
-                    Text("+15 s")
-                        .frame(minWidth: 48)
-                }
-                .buttonStyle(.bordered)
-                .disabled(!rest.canExtend)
-                .accessibilityLabel("Add 15 seconds")
-
-                Button(action: onStartSet) {
-                    Label("Start set", systemImage: "play.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-
-                Button(action: onDismiss) {
-                    Image(systemName: "xmark")
-                }
-                .buttonStyle(.bordered)
-                .accessibilityLabel("Close timer")
-            }
-            .controlSize(.large)
+            controls
         }
-        .sensoryFeedback(.success, trigger: isPastTarget) { wasPast, isPast in !wasPast && isPast }
-        .sensoryFeedback(.impact(weight: .light), trigger: status) { previous, current in
+        .haptic(.success, trigger: isPastTarget) { wasPast, isPast in Haptic.turnedOn(wasPast, isPast) }
+        .haptic(.softCue, trigger: status) { previous, current in
             previous == .under && current == .inRange
         }
         // The gentle nudge when the rest passes the range maximum.
-        .sensoryFeedback(.warning, trigger: status) { previous, current in
+        .haptic(.warning, trigger: status) { previous, current in
             previous == .inRange && current == .over
         }
+    }
+
+    /// One row; at accessibility text sizes Start set gets its own row above
+    /// the smaller actions.
+    @ViewBuilder
+    private var controls: some View {
+        if Theme.Layout.isAccessibilityLayout(dynamicTypeSize) {
+            VStack(spacing: Theme.Spacing.xs) {
+                startSetButton
+                HStack(spacing: Theme.Spacing.xs) {
+                    shortenButton
+                    extendButton
+                    Spacer(minLength: 0)
+                    closeButton
+                }
+            }
+        } else {
+            HStack(spacing: Theme.Spacing.xs) {
+                shortenButton
+                extendButton
+                startSetButton
+                closeButton
+            }
+        }
+    }
+
+    private var shortenButton: some View {
+        Button("−15 s", action: onShorten)
+            .buttonStyle(SecondaryButtonStyle(layout: .gym))
+            .disabled(!rest.canShorten)
+            .accessibilityLabel("Remove 15 seconds")
+    }
+
+    private var extendButton: some View {
+        Button("+15 s", action: onExtend)
+            .buttonStyle(SecondaryButtonStyle(layout: .gym))
+            .disabled(!rest.canExtend)
+            .accessibilityLabel("Add 15 seconds")
+    }
+
+    private var startSetButton: some View {
+        Button(action: onStartSet) {
+            Label("Start set", systemImage: "play.fill")
+        }
+        .buttonStyle(.primary)
+    }
+
+    private var closeButton: some View {
+        Button(action: onDismiss) {
+            Image(systemName: "xmark")
+        }
+        .buttonStyle(SecondaryButtonStyle(layout: .gym))
+        .accessibilityLabel("Close timer")
     }
 }
 
@@ -148,7 +174,7 @@ private struct SetInProgressView: View {
                 Text(set.exerciseName.map { "\($0): log it when you're done." } ?? "Log it when you're done.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .adaptiveLineLimit(1)
             }
             Spacer()
             Text(set.startedAt, style: .timer)
@@ -157,8 +183,7 @@ private struct SetInProgressView: View {
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            .buttonStyle(SecondaryButtonStyle(layout: .gym))
             .accessibilityLabel("Close timer")
         }
     }

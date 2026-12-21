@@ -72,7 +72,7 @@ struct CardioStartSheet: View {
                 }
             }
             .errorAlert($viewModel.errorAlert)
-            .sensoryFeedback(.success, trigger: viewModel.startedCount)
+            .haptic(.success, trigger: viewModel.startedCount)
         }
         .presentationDetents(detents)
     }

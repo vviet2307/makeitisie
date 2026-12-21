@@ -18,6 +18,8 @@ struct DataStoreErrorView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DataStoreErrorView(message: "The model configuration used to open the store is incompatible.")
 }
+#endif

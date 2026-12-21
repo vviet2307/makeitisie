@@ -8,6 +8,9 @@ import Observation
 @Observable
 final class ProgressTabViewModel {
     private(set) var month: AttendanceMonth?
+    /// Why the first load failed, shown with Try again; `nil` once anything
+    /// has loaded (later failures only show the alert).
+    private(set) var loadFailure: String?
     private(set) var streaks = AttendanceStreaks(current: 0, best: 0)
     private(set) var week = WeekAttendance(done: 0, target: 0)
     private(set) var plannedWeekdays: Set<Int> = []
@@ -60,8 +63,12 @@ final class ProgressTabViewModel {
             cardioWeeks = CardioStats.weeks(try cardio.records(), endingAt: now, count: CardioStats.chartWeeks, calendar: calendar)
             cardioTargetMinutes = current.weeklyCardioTargetMinutes
             showMonth(containing: displayedMonth ?? now)
+            loadFailure = nil
         } catch {
             errorAlert.show(error)
+            if month == nil {
+                loadFailure = errorAlert.message
+            }
         }
     }
 

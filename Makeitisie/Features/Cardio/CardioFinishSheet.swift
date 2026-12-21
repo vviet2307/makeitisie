@@ -83,6 +83,7 @@ struct CardioFinishSheet: View {
             .confirmationDialog("Discard session?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
                 Button("Discard session", role: .destructive) {
                     if viewModel.discard() {
+                        Haptic.delete.play()
                         onDone()
                         dismiss()
                     }
@@ -92,7 +93,7 @@ struct CardioFinishSheet: View {
                 Text("The session is deleted and doesn't count as a cardio day.")
             }
             .errorAlert($viewModel.errorAlert)
-            .sensoryFeedback(.success, trigger: viewModel.savedCount)
+            .haptic(.success, trigger: viewModel.savedCount)
         }
         .interactiveDismissDisabled(!viewModel.isPast)
     }
@@ -239,7 +240,7 @@ private struct CardioEstimateCard: View {
                 .font(.largeTitle.bold())
                 .monospacedDigit()
                 .contentTransition(.numericText())
-                .animation(.snappy, value: estimate.kcal)
+                .motionAnimation(.snappy, value: estimate.kcal)
             ForEach([methodNote, weightNote, CardioFormat.accuracyNote].compactMap { $0 }, id: \.self) { note in
                 Text(note)
                     .font(.caption)

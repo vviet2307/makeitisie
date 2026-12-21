@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Large − value + control for gym use: 56 pt buttons that repeat while held,
 /// a big monospaced value, a selection haptic per step, and a single
-/// adjustable element for VoiceOver.
+/// adjustable element for VoiceOver. At accessibility text sizes the value
+/// sits above two full-width buttons, so it never shrinks or truncates.
 struct ValueStepper: View {
     let title: String
     let valueText: String
@@ -12,32 +13,27 @@ struct ValueStepper: View {
     let onDecrement: () -> Void
     let onIncrement: () -> Void
 
-    var body: some View {
-        HStack(spacing: Theme.Spacing.s) {
-            StepperButton(systemImage: "minus", isEnabled: canDecrement, action: onDecrement)
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-            VStack(spacing: 0) {
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
-                Text(valueText)
-                    .font(.title.bold())
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .contentTransition(.numericText())
-                if let caption {
-                    Text(caption)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+    var body: some View {
+        Group {
+            if Theme.Layout.isAccessibilityLayout(dynamicTypeSize) {
+                VStack(spacing: Theme.Spacing.s) {
+                    valueBlock
+                    HStack(spacing: Theme.Spacing.s) {
+                        decrementButton(fillsWidth: true)
+                        incrementButton(fillsWidth: true)
+                    }
+                }
+            } else {
+                HStack(spacing: Theme.Spacing.s) {
+                    decrementButton(fillsWidth: false)
+                    valueBlock
+                    incrementButton(fillsWidth: false)
                 }
             }
-            .frame(maxWidth: .infinity)
-
-            StepperButton(systemImage: "plus", isEnabled: canIncrement, action: onIncrement)
         }
-        .sensoryFeedback(.selection, trigger: valueText)
+        .haptic(.selection, trigger: valueText)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(caption.map { "\(valueText), \($0)" } ?? valueText)
@@ -51,6 +47,36 @@ struct ValueStepper: View {
                 break
             }
         }
+    }
+
+    private var valueBlock: some View {
+        VStack(spacing: 0) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+            Text(valueText)
+                .font(.title.bold())
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
+            if let caption {
+                Text(caption)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func decrementButton(fillsWidth: Bool) -> some View {
+        StepperButton(systemImage: "minus", isEnabled: canDecrement, fillsWidth: fillsWidth, action: onDecrement)
+    }
+
+    private func incrementButton(fillsWidth: Bool) -> some View {
+        StepperButton(systemImage: "plus", isEnabled: canIncrement, fillsWidth: fillsWidth, action: onIncrement)
     }
 }
 
@@ -108,13 +134,19 @@ struct OptionalValueStepper: View {
 private struct StepperButton: View {
     let systemImage: String
     let isEnabled: Bool
+    /// Full width in the stacked accessibility layout; 56 pt square otherwise.
+    let fillsWidth: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.title2.weight(.bold))
-                .frame(width: Theme.Size.primaryTapTarget, height: Theme.Size.primaryTapTarget)
+                .frame(
+                    minWidth: Theme.Size.primaryTapTarget,
+                    maxWidth: fillsWidth ? .infinity : Theme.Size.primaryTapTarget,
+                    minHeight: Theme.Size.primaryTapTarget
+                )
                 .background(
                     Theme.Palette.controlBackground,
                     in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)

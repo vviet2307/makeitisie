@@ -285,8 +285,11 @@ struct CardioServiceTests {
         #expect(!relaunched.consumeRestoreRequest())
 
         let row = try #require(home.recent.first)
+        #expect(home.deletedCount == 0)
         home.delete(row)
         #expect(home.recent.isEmpty)
+        // Drives the delete haptic.
+        #expect(home.deletedCount == 1)
     }
 
     @Test("Home: with the HIIT notice due, Start again opens the start sheet instead")
@@ -440,5 +443,8 @@ struct CardioServiceTests {
         #expect(progress.heartRates.map(\.bpm) == [150])
         #expect(progress.targetMinutes == 150)
         #expect(try progress.week(containing: day(-1, hour: 9))?.sessions == 1)
+        // What VoiceOver says about the charts.
+        #expect(progress.minutesChartSummary == "1 session in 12 weeks, \(progress.averageMinutes) min a week on average. Goal 150 min, reached in 0 of 12 weeks.")
+        #expect(progress.distanceChartSummary == "\(CardioFormat.distance(km: 5, unit: progress.distanceUnit)) in 12 weeks, from sessions with a distance.")
     }
 }

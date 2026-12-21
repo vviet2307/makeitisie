@@ -61,16 +61,20 @@ struct ActiveWorkoutView: View {
             }
             .confirmationDialog("Discard workout?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
                 Button("Discard workout", role: .destructive) {
-                    if viewModel.discard() { dismiss() }
+                    if viewModel.discard() {
+                        Haptic.delete.play()
+                        dismiss()
+                    }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Everything logged in this workout is deleted. The program stays on this day.")
             }
+            .haptic(.delete, trigger: viewModel.deletedCount)
             .errorAlert($viewModel.errorAlert)
-            .sensoryFeedback(.success, trigger: viewModel.loggedCount)
-            .sensoryFeedback(.warning, trigger: viewModel.shortRestNotice) { _, notice in notice != nil }
-            .sensoryFeedback(.success, trigger: viewModel.completedWorkout?.id) { previous, current in
+            .haptic(.success, trigger: viewModel.loggedCount)
+            .haptic(.warning, trigger: viewModel.shortRestNotice) { _, notice in notice != nil }
+            .haptic(.success, trigger: viewModel.completedWorkout?.id) { previous, current in
                 previous == nil && current != nil
             }
             .onAppear { viewModel.load() }
@@ -89,14 +93,14 @@ struct ActiveWorkoutView: View {
                 if let notice = viewModel.shortRestNotice {
                     ShortRestToast()
                         .padding(.top, Theme.Spacing.xs)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .slideTransition(from: .top)
                         .task(id: notice.id) {
                             try? await Task.sleep(for: .seconds(3))
-                            withAnimation { viewModel.clearShortRestNotice(notice) }
+                            withMotion { viewModel.clearShortRestNotice(notice) }
                         }
                 }
             }
-            .animation(.snappy, value: viewModel.shortRestNotice)
+            .motionAnimation(.snappy, value: viewModel.shortRestNotice)
             .sheet(item: $pickerRequest) { request in
                 picker(for: request)
             }
@@ -155,11 +159,9 @@ struct ActiveWorkoutView: View {
                 description: Text("Start a workout from the Workout tab.")
             )
         case let .failed(message):
-            ContentUnavailableView(
-                "Couldn't load the workout",
-                systemImage: "exclamationmark.triangle",
-                description: Text(message)
-            )
+            LoadFailedView(title: "Couldn't load the workout", message: message) {
+                viewModel.load()
+            }
         case .active:
             if let session = viewModel.session {
                 workoutList(session)
@@ -210,7 +212,7 @@ struct ActiveWorkoutView: View {
             }
             .onChange(of: viewModel.draft?.setID) { _, focusedID in
                 guard let focusedID else { return }
-                withAnimation(.easeInOut(duration: 0.25)) {
+                withMotion(.easeInOut(duration: 0.25)) {
                     proxy.scrollTo(focusedID)
                 }
             }
@@ -308,7 +310,7 @@ private struct WorkoutHeaderView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveStack(verticalAlignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     if !session.programName.isEmpty {
                         Text(session.programName)
@@ -323,7 +325,7 @@ private struct WorkoutHeaderView: View {
                             .accessibilityLabel("Elapsed time")
                     }
                 }
-                Spacer()
+                Spacer(minLength: Theme.Spacing.xs)
                 VStack(alignment: .trailing, spacing: 0) {
                     Text("\(completedSets)/\(totalSets)")
                         .font(.title2.bold())

@@ -124,6 +124,29 @@ private struct ExerciseChart: View {
         .chartXSelection(value: $selectedDate)
         .progressChartAxes()
         .frame(height: Theme.Chart.height)
+        .accessibilityChartDescriptor(descriptor)
+    }
+
+    private var descriptor: DateChartDescriptor {
+        let values = points.map(\.value)
+        var summary = points.count == 1 ? "1 workout." : "\(points.count) workouts."
+        if let latest = values.last, let best = values.max() {
+            summary += " Latest \(valueText(latest)), best \(valueText(best))."
+        }
+        return DateChartDescriptor(
+            title: metric.title,
+            summary: summary,
+            valueTitle: metric.title,
+            valueUnit: metric == .reps ? "reps" : unit.symbol,
+            fractionDigits: metric == .estimatedOneRepMax || metric == .topSet ? 1 : 0,
+            series: [
+                .init(
+                    name: metric.title,
+                    isContinuous: !isTotal,
+                    points: points.map { .init(date: $0.date, value: $0.value) }
+                ),
+            ]
+        )
     }
 }
 

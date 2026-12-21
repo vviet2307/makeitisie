@@ -21,11 +21,15 @@ struct ErrorAlert: Equatable {
 }
 
 extension View {
+    /// The standard error alert, with the error haptic as it appears.
     func errorAlert(_ alert: Binding<ErrorAlert>) -> some View {
         self.alert("Something went wrong", isPresented: alert.isPresented) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(alert.wrappedValue.message ?? "")
+        }
+        .haptic(.error, trigger: alert.wrappedValue.isPresented) { wasShown, isShown in
+            Haptic.turnedOn(wasShown, isShown)
         }
     }
 }

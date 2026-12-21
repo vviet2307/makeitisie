@@ -52,6 +52,8 @@ final class ActiveWorkoutViewModel {
     private(set) var draft: SetDraft?
     /// Incremented on every logged set; drives the success haptic.
     private(set) var loggedCount = 0
+    /// Bumped after each successful delete, for the delete haptic.
+    private(set) var deletedCount = 0
     private(set) var shortRestNotice: ShortRestNotice?
     var completedWorkout: CompletedWorkout?
     var errorAlert = ErrorAlert()
@@ -293,6 +295,7 @@ final class ActiveWorkoutViewModel {
         let sessionExercise = set.sessionExercise
         perform {
             try workouts.removeSet(set)
+            deletedCount += 1
             draft = nil
             if let sessionExercise, let next = myRows(of: sessionExercise).first(where: { !$0.isCompleted }) {
                 focus(next)
@@ -327,6 +330,7 @@ final class ActiveWorkoutViewModel {
         let containsFocus = rows(of: sessionExercise).contains { isFocused($0) }
         perform {
             try workouts.removeExercise(sessionExercise, alsoRemoveFromProgram: alsoRemoveFromProgram)
+            deletedCount += 1
             if containsFocus {
                 draft = nil
                 focusFirstPendingSet()

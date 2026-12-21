@@ -11,6 +11,8 @@ final class ProgramEditorViewModel {
     let program: Program
     var name: String
     var notes: String
+    /// Bumped after each successful delete, for the delete haptic.
+    private(set) var deletedCount = 0
     var errorAlert = ErrorAlert()
 
     private let editing: ProgramEditingService
@@ -60,7 +62,10 @@ final class ProgramEditorViewModel {
     }
 
     func delete(_ day: ProgramDay) {
-        perform { try editing.deleteDay(day) }
+        perform {
+            try editing.deleteDay(day)
+            deletedCount += 1
+        }
     }
 
     private func perform(_ action: () throws -> Void) {
@@ -78,6 +83,8 @@ final class ProgramEditorViewModel {
 final class ProgramDayEditorViewModel {
     let day: ProgramDay
     var name: String
+    /// Bumped after each successful delete, for the delete haptic.
+    private(set) var deletedCount = 0
     var errorAlert = ErrorAlert()
 
     private let editing: ProgramEditingService
@@ -120,6 +127,7 @@ final class ProgramDayEditorViewModel {
             for planned in targets {
                 try editing.removeExercise(planned)
             }
+            deletedCount += 1
         }
     }
 

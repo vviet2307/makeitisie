@@ -17,11 +17,9 @@ struct CardioHomeView: View {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 200)
         case let .failed(message):
-            ContentUnavailableView(
-                "Couldn't load cardio",
-                systemImage: "exclamationmark.triangle",
-                description: Text(message)
-            )
+            LoadFailedView(title: "Couldn't load cardio", message: message) {
+                viewModel.load()
+            }
         case .ready:
             content
         }
@@ -75,12 +73,13 @@ struct CardioHomeView: View {
             presenting: viewModel.deletion.item
         ) { row in
             Button("Delete session", role: .destructive) {
-                withAnimation { viewModel.delete(row) }
+                withMotion { viewModel.delete(row) }
             }
             Button("Cancel", role: .cancel) {}
         } message: { row in
             Text("\(row.type.displayName), \(row.startedAt.formatted(.dateTime.weekday(.wide).day().month(.wide))). Its calories leave that day's nutrition too.")
         }
+        .haptic(.delete, trigger: viewModel.deletedCount)
         .errorAlert($viewModel.errorAlert)
     }
 }
@@ -114,7 +113,7 @@ private struct ActiveCardioCard: View {
                     .textCase(.uppercase)
                 Label(active.type.displayName, systemImage: active.type.symbol)
                     .font(.largeTitle.bold())
-                    .lineLimit(1)
+                    .adaptiveLineLimit(1)
                     .minimumScaleFactor(0.6)
                 HStack(spacing: Theme.Spacing.xs) {
                     Text(active.startedAt, style: .timer)
@@ -151,7 +150,7 @@ private struct StartAgainButton: View {
                 Image(systemName: "play.fill")
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Start \(type.displayName) again")
-                        .lineLimit(1)
+                        .adaptiveLineLimit(1)
                         .minimumScaleFactor(0.8)
                     if let detail {
                         Text(detail)
@@ -174,13 +173,8 @@ private struct CardioTypeGrid: View {
 
     let onChoose: (CardioType) -> Void
 
-    private let columns = [
-        GridItem(.flexible(), spacing: Theme.Spacing.s),
-        GridItem(.flexible(), spacing: Theme.Spacing.s),
-    ]
-
     var body: some View {
-        LazyVGrid(columns: columns, spacing: Theme.Spacing.s) {
+        AdaptiveGrid(columns: 2) {
             ForEach(CardioType.allCases) { type in
                 Button {
                     onChoose(type)
@@ -193,7 +187,7 @@ private struct CardioTypeGrid: View {
                         Text(type.displayName)
                             .font(.subheadline.weight(.semibold))
                             .multilineTextAlignment(.leading)
-                            .lineLimit(2)
+                            .adaptiveLineLimit(2)
                             .minimumScaleFactor(0.8)
                         Spacer(minLength: 0)
                     }

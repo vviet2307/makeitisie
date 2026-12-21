@@ -48,8 +48,7 @@ struct ProgramListView: View {
                     Text("Import a program file, or paste one designed with an AI assistant.")
                 } actions: {
                     Button("Import program") { isImporting = true }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.compactPrimary)
                 }
             }
         }
@@ -81,7 +80,8 @@ struct ProgramListView: View {
         } message: { _ in
             Text("Its days and planned exercises are removed. Your workout history is kept.")
         }
-        .sensoryFeedback(.success, trigger: viewModel.activationCount)
+        .haptic(.success, trigger: viewModel.activationCount)
+        .haptic(.delete, trigger: viewModel.deletedCount)
         .errorAlert($viewModel.errorAlert)
         .onAppear { viewModel.load() }
     }

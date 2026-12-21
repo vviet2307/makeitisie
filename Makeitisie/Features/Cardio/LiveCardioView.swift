@@ -74,15 +74,18 @@ struct LiveCardioView: View {
         }
         .confirmationDialog("Discard session?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
             Button("Discard session", role: .destructive) {
-                if viewModel.discard() { dismiss() }
+                if viewModel.discard() {
+                    Haptic.delete.play()
+                    dismiss()
+                }
             }
             Button("Keep going", role: .cancel) {}
         } message: {
             Text("The session is deleted and doesn't count as a cardio day.")
         }
         .errorAlert($viewModel.errorAlert)
-        .sensoryFeedback(trigger: viewModel.phaseCue) { _, cue in
-            Self.feedback(for: cue)
+        .haptic(trigger: viewModel.phaseCue) { _, cue in
+            Self.haptic(for: cue)
         }
         .task(id: viewModel.startedAt) {
             await followPhases()
@@ -100,12 +103,13 @@ struct LiveCardioView: View {
         }
     }
 
-    /// Heavy for work, light for rest, success when the intervals are done.
-    nonisolated private static func feedback(for cue: PhaseCue) -> SensoryFeedback? {
+    /// A strong cue for work, a soft one for rest, success when the
+    /// intervals are done.
+    nonisolated private static func haptic(for cue: PhaseCue) -> Haptic? {
         switch cue.kind {
-        case .work: SensoryFeedback.impact(weight: .heavy, intensity: 1)
-        case .rest: SensoryFeedback.impact(weight: .light, intensity: 1)
-        case nil: SensoryFeedback.success
+        case .work: .strongCue
+        case .rest: .softCue
+        case nil: .success
         }
     }
 
@@ -185,12 +189,12 @@ private struct PhaseCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-            HStack {
+            AdaptiveStack {
                 Label(phase.kind.title, systemImage: icon)
                     .font(.title2.bold())
                     .foregroundStyle(tint)
                     .textCase(.uppercase)
-                Spacer()
+                Spacer(minLength: Theme.Spacing.xs)
                 Text("Round \(phase.round) of \(phase.rounds)")
                     .font(.headline)
                     .monospacedDigit()

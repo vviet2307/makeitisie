@@ -28,6 +28,8 @@ final class BodyWeightViewModel {
     var range: Range = .threeMonths
     private(set) var trend = BodyWeightTrend.make(samples: [])
     private(set) var weightUnit: WeightUnit = .kg
+    /// Bumped after each successful delete, for the delete haptic.
+    private(set) var deletedCount = 0
     var errorAlert = ErrorAlert()
 
     private let source: any BodyWeightSource
@@ -70,6 +72,7 @@ final class BodyWeightViewModel {
     func delete(_ day: BodyWeightTrend.Day) {
         do {
             try source.delete(on: day.date)
+            deletedCount += 1
             load()
         } catch {
             errorAlert.show(error)

@@ -38,7 +38,7 @@ struct ProgramImportView: View {
                 viewModel.fileSelectionFailed(error)
             }
         }
-        .sensoryFeedback(.success, trigger: viewModel.copiedPromptCount)
+        .haptic(.success, trigger: viewModel.copiedPromptCount)
         .errorAlert($viewModel.errorAlert)
         .onAppear { viewModel.load() }
     }
@@ -110,8 +110,7 @@ struct ProgramImportView: View {
                     Button("Preview") {
                         viewModel.previewPastedText()
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.compactPrimary)
                     .disabled(!viewModel.canPreviewPastedText)
                 }
             } header: {
@@ -139,7 +138,7 @@ struct ProgramImportView: View {
         VStack(spacing: Theme.Spacing.xs) {
             Button("Import program") {
                 if viewModel.confirmImport() {
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    Haptic.success.play()
                     dismiss()
                 }
             }
@@ -163,7 +162,7 @@ private struct ImportProblemView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             Label(problem.title, systemImage: "exclamationmark.triangle.fill")
                 .font(.headline)
-                .foregroundStyle(.red)
+                .foregroundStyle(Theme.Palette.error)
             ForEach(Array(problem.details.enumerated()), id: \.offset) { _, detail in
                 Text(detail)
                     .font(.footnote)

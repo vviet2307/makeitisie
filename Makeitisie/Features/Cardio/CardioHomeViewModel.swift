@@ -72,6 +72,8 @@ final class CardioHomeViewModel {
     /// 3+ interval sessions in 7 days while in a calorie deficit.
     private(set) var suggestsZone2 = false
     private(set) var distanceUnit: DistanceUnit = .km
+    /// Bumped after each successful delete, for the delete haptic.
+    private(set) var deletedCount = 0
     var deletion = PresentedItem<CardioSessionRow>()
     var errorAlert = ErrorAlert()
 
@@ -141,6 +143,7 @@ final class CardioHomeViewModel {
     func delete(_ row: CardioSessionRow) {
         do {
             try cardio.delete(row.session)
+            deletedCount += 1
             load()
         } catch {
             errorAlert.show(error)

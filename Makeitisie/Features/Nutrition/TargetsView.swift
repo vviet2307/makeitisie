@@ -39,7 +39,7 @@ struct TargetsView: View {
         .safeAreaInset(edge: .bottom) {
             saveButton
         }
-        .sensoryFeedback(.success, trigger: viewModel.savedCount)
+        .haptic(.success, trigger: viewModel.savedCount)
         .errorAlert($viewModel.errorAlert)
         .onAppear { viewModel.loadIfNeeded() }
     }
@@ -187,7 +187,7 @@ private struct SuggestionCard: View {
             Text("Suggested targets")
                 .font(.headline)
 
-            HStack(alignment: .top, spacing: Theme.Spacing.s) {
+            AdaptiveGrid(columns: 3) {
                 TargetValue(title: "Calories", value: suggestion.targets.kcal.formatted(), unit: "kcal")
                 TargetValue(title: "Protein", value: "\(suggestion.targets.proteinG)", unit: "g")
                 TargetValue(title: "Fat", value: "\(suggestion.targets.fatG)", unit: "g")

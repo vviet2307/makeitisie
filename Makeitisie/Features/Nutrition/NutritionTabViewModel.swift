@@ -28,6 +28,8 @@ final class NutritionTabViewModel {
     private(set) var undoNotice: FoodUndoNotice?
     /// Bumped after each logged food, for a success haptic.
     private(set) var loggedCount = 0
+    /// Bumped after each successful delete, for the delete haptic.
+    private(set) var deletedCount = 0
     var errorAlert = ErrorAlert()
 
     /// Start of the earliest day the switcher reaches.
@@ -113,6 +115,7 @@ final class NutritionTabViewModel {
         }
         do {
             try nutrition.delete(entry)
+            deletedCount += 1
             reload()
         } catch {
             errorAlert.show(error)
@@ -124,6 +127,7 @@ final class NutritionTabViewModel {
     func removeFromSavedFoods(_ food: SavedFood) {
         do {
             try nutrition.delete(food)
+            deletedCount += 1
             reload()
         } catch {
             errorAlert.show(error)

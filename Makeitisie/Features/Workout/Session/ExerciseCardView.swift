@@ -35,7 +35,7 @@ struct ExerciseCardView: View {
                             FocusedSetEditor(set: set, sessionExercise: sessionExercise, viewModel: viewModel)
                         } else {
                             SetRowView(set: set, viewModel: viewModel) {
-                                withAnimation(.snappy) { viewModel.focus(set) }
+                                withMotion(.snappy) { viewModel.focus(set) }
                             }
                         }
                     }
@@ -59,11 +59,11 @@ struct ExerciseCardView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(sessionExercise.exercise?.name ?? "Exercise")
                     .font(.title3.weight(.semibold))
-                HStack(spacing: Theme.Spacing.xs) {
+                AdaptiveStack(spacing: Theme.Spacing.xs) {
                     TagView(text: "\(setCount) × \(sessionExercise.repRange.formatted)")
                     TagView(text: sessionExercise.restRange.formatted, systemImage: "timer")
                     if sessionExercise.isSessionSwap {
-                        TagView(text: "Swapped", systemImage: "arrow.left.arrow.right", tint: .orange)
+                        TagView(text: "Swapped", systemImage: "arrow.left.arrow.right", tint: Theme.Palette.sessionChange)
                     }
                 }
             }
@@ -110,7 +110,7 @@ struct SetRowView: View {
                         Text(partnerName)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(Theme.Palette.partner)
-                            .lineLimit(1)
+                            .adaptiveLineLimit(1)
                     }
                     Text(valueText)
                         .font(.body.weight(set.isCompleted ? .semibold : .regular))
@@ -126,7 +126,7 @@ struct SetRowView: View {
                 Spacer()
 
                 if let restBefore = set.restBefore, let status = set.restStatus {
-                    Label(DurationFormatting.clock(restBefore), systemImage: "timer")
+                    Label(restText(restBefore, status: status), systemImage: "timer")
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(status.color)
@@ -144,6 +144,12 @@ struct SetRowView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(partnerName.map { "\($0)'s set" } ?? "Set") \(set.setIndex + 1), \(valueText), \(set.isCompleted ? "logged" : "planned")")
         .accessibilityHint(set.isCompleted ? "Edit this set" : "Select to log this set")
+    }
+
+    /// "1:10 short", "2:30" or "4:45 long".
+    private func restText(_ seconds: TimeInterval, status: RestStatus) -> String {
+        let clock = DurationFormatting.clock(seconds)
+        return status.loggedNote.map { "\(clock) \($0)" } ?? clock
     }
 
     private var valueText: String {
@@ -164,12 +170,14 @@ struct FocusedSetEditor: View {
             let partnerName = viewModel.performerName(of: set)
             VStack(spacing: Theme.Spacing.s) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(partnerName.map { "\($0) · Set \(set.setIndex + 1)" } ?? "Set \(set.setIndex + 1)")
-                        .font(.headline)
-                        .foregroundStyle(partnerName == nil ? Color.primary : Theme.Palette.partner)
-                    Text("Target \(sessionExercise.repRange.formatted) reps")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    AdaptiveStack(verticalAlignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
+                        Text(partnerName.map { "\($0) · Set \(set.setIndex + 1)" } ?? "Set \(set.setIndex + 1)")
+                            .font(.headline)
+                            .foregroundStyle(partnerName == nil ? Color.primary : Theme.Palette.partner)
+                        Text("Target \(sessionExercise.repRange.formatted) reps")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                     Spacer()
                     Menu {
                         if set.isCompleted {

@@ -13,7 +13,7 @@ struct DuoTurnBar: View {
     private var isPartnerTurn: Bool { partner?.isLifting == true }
 
     var body: some View {
-        HStack(spacing: Theme.Spacing.s) {
+        AdaptiveStack(verticalAlignment: .center, spacing: Theme.Spacing.s) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Turn")
                     .font(.caption.weight(.bold))
@@ -23,7 +23,7 @@ struct DuoTurnBar: View {
                     Text(isPartnerTurn ? partnerName : "You")
                         .font(.title2.bold())
                         .foregroundStyle(isPartnerTurn ? Theme.Palette.partner : Color.primary)
-                        .lineLimit(1)
+                        .adaptiveLineLimit(1)
                     if isPartnerTurn, let startedAt = partner?.setStartedAt {
                         Text(startedAt, style: .timer)
                             .font(.headline)
@@ -39,19 +39,15 @@ struct DuoTurnBar: View {
 
             Button(action: onSwap) {
                 Label(isPartnerTurn ? "Swap to you" : "Swap to \(partnerName)", systemImage: "arrow.left.arrow.right")
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(minWidth: 150, minHeight: Theme.Size.primaryTapTarget)
+                    .frame(minWidth: 150)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(isPartnerTurn ? Color.accentColor : Theme.Palette.partner)
+            .buttonStyle(.primary(fill: isPartnerTurn ? Color.accentColor : Theme.Palette.partner))
             .accessibilityHint("Hands the turn over without logging a set")
         }
         .padding(Theme.Spacing.s)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
-        .sensoryFeedback(.selection, trigger: isPartnerTurn)
+        .haptic(.selection, trigger: isPartnerTurn)
     }
 }
 
@@ -64,7 +60,7 @@ struct ShortRestToast: View {
             .foregroundStyle(.white)
             .padding(.horizontal, Theme.Spacing.m)
             .padding(.vertical, Theme.Spacing.s)
-            .background(Theme.Palette.restUnder.opacity(0.9), in: Capsule())
+            .background(Theme.Palette.alertFill, in: Capsule())
             .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
             .accessibilityAddTraits(.isStaticText)
     }

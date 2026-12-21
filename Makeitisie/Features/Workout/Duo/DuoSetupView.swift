@@ -61,6 +61,7 @@ struct DuoSetupView: View {
                     Button("Cancel") { dismiss() }
                 }
             }
+            .haptic(.delete, trigger: viewModel.deletedCount)
             .errorAlert($viewModel.errorAlert)
             .onAppear {
                 viewModel.load()

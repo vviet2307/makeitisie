@@ -18,7 +18,7 @@ Built in phases; each phase is a working, testable build.
 | 6 | Progress tab: attendance, streaks, exercise charts, body weight | **Done** |
 | 7 | Nutrition tab: remaining macros, quick add, saved foods, target calculator | **Done** |
 | 8 | Cardio mode, intervals, cardio Live Activity, nutrition link, cardio charts | **Done** |
-| 9 | Polish: haptics, empty states, accessibility, light/dark check | Next |
+| 9 | Polish: haptics, empty states, accessibility, light/dark check | **Done** |
 
 ## Requirements
 
@@ -81,8 +81,9 @@ What's configured:
   banner, attendance marks, weigh-ins, exercise history, food logging, saved foods,
   targets, the protein reminder's inputs, the Nutrition screens' view models, cardio
   sessions (one at a time, finishing, past sessions, deleting, start options, the
-  nutrition link, the deficit check, the HIIT guard) and the Cardio screens' view
-  models) and
+  nutrition link, the deficit check, the HIIT guard), the Cardio screens' view
+  models, and the design system's rules: which haptic each event plays, when layouts
+  switch for accessibility text sizes, rest notes and chart axis ranges) and
   `MakeitisieCoreTests`
   (domain logic, including what the Live Activity and the rest alerts show, rest advice
   and suggestions, the progression engine, personal records, the strength trend, the
@@ -130,7 +131,8 @@ Makeitisie/
                   import/export, seeding
   Features/       Workout (+ Session, Duo), Cardio, Programs (+ Editor), Exercises,
                   Progress, Nutrition, Settings (view + view model)
-  DesignSystem/   theme tokens and shared components
+  DesignSystem/   theme tokens, shared components, haptics, motion, adaptive
+                  layout, error alerts (+ a preview catalog)
 MakeitisieWidgets/ the rest timer and cardio Live Activities (Lock Screen + Dynamic
                   Island)
 Shared/           compiled into app and extension: App Group id, Live Activity
@@ -468,6 +470,80 @@ See [docs/PROGRAM_FORMAT.md](docs/PROGRAM_FORMAT.md). Programs → Import accept
 only on confirmation. A program's Export menu shares a `.json` file or copies the JSON.
 **Copy AI prompt** puts a description of the format on the clipboard, ready to paste
 into an AI assistant along with your goals.
+
+### Design system
+
+- **Colours.** `Theme.Palette` names each state (rest in range, over, PR, partner,
+  error, …) and maps it to one of six hues. Each hue has a darker light-mode shade, so
+  text passes 4.5:1 contrast on white, grouped backgrounds and its own tinted tag, and
+  the vivid shade in dark mode. The accent is #005FB8 in light mode, #4CC2FF in dark
+  mode, with Increase Contrast variants. Status is never colour alone: rest rows say
+  **short** / **long**, tags carry an icon or a word.
+- **Buttons.** `.primary` (filled, 56 pt) for the one main action, `.secondary` for
+  the rest, `.compactPrimary` / `.compactSecondary` (44 pt) inside lists and empty
+  states. Set logging and start/stop are 56 pt.
+- **Haptics** (`Haptic`): one rulebook — **success** for something saved or reached
+  (set logged, rest in range, records), **selection** for steppers and pickers,
+  **delete** for removals, **warning** for rest going over, **error** whenever an
+  error alert appears, and strong/soft cues for interval phases. Views use
+  `.haptic(_:trigger:)`; nothing calls `sensoryFeedback` directly.
+- **Motion.** `withMotion`, `.motionAnimation` and `.slideTransition` drop movement
+  when Reduce Motion is on (fades stay); button press scaling is skipped too.
+- **Text size.** `Layout` decides one rule for accessibility text sizes: rows
+  (`AdaptiveStack`) stack vertically, grids (`AdaptiveGrid`) drop to one column,
+  line limits are lifted and steppers put their buttons under the value.
+- **Empty and error states** always offer the fix: `LoadFailedView` has **Try again**,
+  an empty program list offers **Import program**, a program with no days links to
+  **Open programs**, an empty exercise library offers **New exercise**.
+- **Charts** describe themselves to VoiceOver (`DateChartDescriptor`): title, summary,
+  axes with units, and each series, so Audio Graphs work.
+- `DesignSystemPreviews.swift` shows every component in dark, light and the largest
+  text size in Xcode's canvas.
+
+## Testing Phase 9
+
+Haptics need a real iPhone; everything else works in the simulator. In the simulator,
+**Features → Toggle Appearance** switches light/dark, and Xcode's **Environment
+Overrides** (the button in the debug bar) sets text size, Increase Contrast and Reduce
+Motion without leaving the app. On a phone these live in Settings → Accessibility.
+
+1. **Light and dark.** Go through each tab in both modes: every coloured word (rest
+   status, **kcal over**, progression tags, partner names, errors) is readable on its
+   background, and filled buttons have readable labels. Repeat with **Increase
+   Contrast** on: the accent gets darker in light mode and lighter in dark mode.
+2. **Largest text.** Set the largest accessibility size. Then check:
+   - **Workout:** the header stacks; set rows and exercise cards wrap, nothing is cut off.
+   - **Rest bar:** −15 s, +15 s and ✕ sit on one row, **Start set** on its own row.
+   - **Steppers:** the value sits above full-width − and + buttons.
+   - **Progress:** stat tiles and the attendance numbers are one per row.
+   - **Nutrition:** the ring grows with the text and the macro bars sit under it.
+   - **Cardio:** the type grid becomes one column.
+3. **Reduce Motion.** Turn it on, then log a set, open the rest bar, switch Nutrition
+   days and finish a workout: things fade instead of sliding, and buttons don't shrink
+   when pressed.
+4. **VoiceOver charts.** Turn on VoiceOver, open Progress → an exercise chart (or body
+   weight, or Cardio), focus the chart, then swipe up or down to **Audio Graph** and
+   double-tap. Play the graph; **Chart Details** reads the title, the summary and both
+   axes with units.
+5. **Haptics.** Each removal taps the delete haptic:
+   - swipe-delete a food;
+   - remove a set or an exercise mid-workout;
+   - delete a program, a day, a weigh-in or a cardio session;
+   - discard a workout or a cardio session.
+
+   Steppers tick. Error alerts are hard to trigger on purpose in a local-only app; when
+   one appears it plays the error haptic (the rule is unit-tested in
+   `DesignSystemTests`).
+6. **Empty states.** Try each of these:
+   - **Programs:** delete every program. Workout shows **No active program** with
+     **Choose a program**; Programs offers **Import program**.
+   - **Program editor:** a program with no days, and a new day, each say what to add.
+   - **Nutrition:** an empty day says how to add the first food.
+   - **Body weight:** with no weigh-ins it says how to log one.
+7. **Previews.** Open `Makeitisie/DesignSystem/DesignSystemPreviews.swift` in Xcode:
+   the canvas shows **Dark**, **Light** and **Largest text**.
+
+The app icon (a dumbbell on dark) has been in the asset catalog since Phase 1.
 
 ## Testing Phase 8
 

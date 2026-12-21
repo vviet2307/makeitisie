@@ -33,8 +33,17 @@ struct ProgramDetailView: View {
                 }
             }
 
+            if program.orderedDays.isEmpty {
+                Section {
+                    EmptyRowText("No days yet. Tap Edit to add the days you rotate through.")
+                }
+            }
+
             ForEach(Array(program.orderedDays.enumerated()), id: \.element.persistentModelID) { index, day in
                 Section {
+                    if day.orderedExercises.isEmpty {
+                        EmptyRowText("No exercises on this day yet. Tap Edit to add some.")
+                    }
                     ForEach(day.orderedExercises) { planned in
                         PlannedExerciseRow(planned: planned, incrementText: viewModel.incrementText(for: planned))
                     }
@@ -75,7 +84,7 @@ struct ProgramDetailView: View {
                 }
             }
         }
-        .sensoryFeedback(.success, trigger: viewModel.feedbackCount)
+        .haptic(.success, trigger: viewModel.feedbackCount)
         .errorAlert($viewModel.errorAlert)
         .onAppear { viewModel.load() }
     }
@@ -87,15 +96,15 @@ private struct PlannedExerciseRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveStack(verticalAlignment: .firstTextBaseline) {
                 Text(planned.exercise?.name ?? "Unknown exercise")
                     .font(.body.weight(.semibold))
-                Spacer()
+                Spacer(minLength: Theme.Spacing.xs)
                 Text("\(planned.targetSets) × \(planned.repRange.formatted)")
                     .font(.body)
                     .monospacedDigit()
             }
-            HStack(spacing: Theme.Spacing.xs) {
+            AdaptiveStack(spacing: Theme.Spacing.xs) {
                 Label(planned.restRange.formatted, systemImage: "timer")
                 Text(incrementText)
                 if let category = planned.exercise?.category {

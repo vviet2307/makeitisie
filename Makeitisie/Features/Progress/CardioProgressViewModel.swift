@@ -67,6 +67,19 @@ final class CardioProgressViewModel {
     /// Weeks at or above the goal.
     var weeksOnGoal: Int { weeks.filter { $0.minutes >= targetMinutes }.count }
 
+    /// VoiceOver's summary of the weekly minutes chart.
+    var minutesChartSummary: String {
+        let sessions = totalSessions == 1 ? "1 session" : "\(totalSessions) sessions"
+        return "\(sessions) in \(weeks.count) weeks, \(averageMinutes) min a week on average. "
+            + "Goal \(targetMinutes) min, reached in \(weeksOnGoal) of \(weeks.count) weeks."
+    }
+
+    /// VoiceOver's summary of the weekly distance chart.
+    var distanceChartSummary: String {
+        let total = CardioFormat.distance(km: weeks.reduce(0) { $0 + $1.distanceKm }, unit: distanceUnit)
+        return "\(total) in \(weeks.count) weeks, from sessions with a distance."
+    }
+
     /// The week a chart selection falls in.
     func week(containing date: Date?) -> CardioWeek? {
         guard let date else { return nil }

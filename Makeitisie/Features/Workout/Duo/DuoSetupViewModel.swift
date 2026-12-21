@@ -8,6 +8,8 @@ import SwiftData
 @Observable
 final class DuoSetupViewModel {
     private(set) var partners: [Partner] = []
+    /// Bumped after each successful delete, for the delete haptic.
+    private(set) var deletedCount = 0
     var newName = ""
     var newKeepsHistory = true
     var errorAlert = ErrorAlert()
@@ -60,6 +62,7 @@ final class DuoSetupViewModel {
     func delete(_ partner: Partner) {
         do {
             try repository.delete(partner)
+            deletedCount += 1
             load()
         } catch {
             errorAlert.show(error)

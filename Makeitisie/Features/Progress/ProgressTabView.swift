@@ -34,10 +34,15 @@ struct ProgressTabView: View {
                                 week: viewModel.week,
                                 canShowPreviousMonth: viewModel.canShowPreviousMonth,
                                 canShowNextMonth: viewModel.canShowNextMonth,
-                                onPreviousMonth: { withAnimation(.snappy) { viewModel.showPreviousMonth() } },
-                                onNextMonth: { withAnimation(.snappy) { viewModel.showNextMonth() } },
+                                onPreviousMonth: { withMotion(.snappy) { viewModel.showPreviousMonth() } },
+                                onNextMonth: { withMotion(.snappy) { viewModel.showNextMonth() } },
                                 onSelect: { day in viewModel.select(day) }
                             )
+                        } else if let failure = viewModel.loadFailure {
+                            LoadFailedView(title: "Couldn't load your progress", message: failure) {
+                                viewModel.load()
+                            }
+                            .card()
                         } else {
                             ProgressView()
                                 .frame(maxWidth: .infinity, minHeight: 200)
@@ -107,7 +112,7 @@ struct ProgressTabView: View {
                     onSaved: { viewModel.bodyWeightDidChange() }
                 )
             }
-            .sensoryFeedback(.success, trigger: viewModel.savedMarkCount)
+            .haptic(.success, trigger: viewModel.savedMarkCount)
             .errorAlert($viewModel.errorAlert)
             .onAppear { viewModel.load() }
             .onChange(of: scenePhase) { _, phase in
@@ -162,22 +167,24 @@ private struct TrainedExerciseRow: View {
 
     var body: some View {
         HStack(spacing: Theme.Spacing.s) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.exercise.name)
-                    .font(.body.weight(.semibold))
-                    .multilineTextAlignment(.leading)
-                Text("Last trained \(item.latest.date.formatted(.dateTime.day().month(.abbreviated)))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: Theme.Spacing.xs)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(headline)
-                    .font(.headline)
-                    .monospacedDigit()
-                Text(item.latestEstimateKg == nil ? "Best set" : "e1RM")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            AdaptiveStack(spacing: Theme.Spacing.xs) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.exercise.name)
+                        .font(.body.weight(.semibold))
+                        .multilineTextAlignment(.leading)
+                    Text("Last trained \(item.latest.date.formatted(.dateTime.day().month(.abbreviated)))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: Theme.Spacing.xs)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(headline)
+                        .font(.headline)
+                        .monospacedDigit()
+                    Text(item.latestEstimateKg == nil ? "Best set" : "e1RM")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))

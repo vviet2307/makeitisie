@@ -5,13 +5,9 @@ import SwiftUI
 /// fat are caps; protein is a goal to reach.
 struct MacroSummaryView: View {
     let budget: MacroBudget
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.m))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Spacing.m))
-        layout {
+        AdaptiveStack(spacing: Theme.Spacing.m) {
             CaloriesRing(budget: budget)
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 MacroMeter(
@@ -36,10 +32,12 @@ struct MacroSummaryView: View {
 }
 
 private struct CaloriesRing: View {
-    static let diameter: CGFloat = 116
     static let lineWidth: CGFloat = 12
 
     let budget: MacroBudget
+
+    /// Grows with the text inside it.
+    @ScaledMetric(relativeTo: .title2) private var diameter: CGFloat = 116
 
     var body: some View {
         VStack(spacing: Theme.Spacing.xs) {
@@ -68,7 +66,7 @@ private struct CaloriesRing: View {
                 }
                 .padding(Theme.Spacing.m)
             }
-            .frame(width: Self.diameter, height: Self.diameter)
+            .frame(width: diameter, height: diameter)
 
             VStack(spacing: 0) {
                 Text("\(budget.eaten.kcal.formatted()) / \(budget.kcalAllowance.formatted()) kcal")
@@ -80,7 +78,7 @@ private struct CaloriesRing: View {
             .monospacedDigit()
             .foregroundStyle(.secondary)
         }
-        .animation(.snappy, value: budget.kcalProgress)
+        .motionAnimation(.snappy, value: budget.kcalProgress)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Calories")
         .accessibilityValue(spokenValue)
@@ -172,7 +170,7 @@ private struct MeterBar: View {
                         .frame(width: proxy.size.width * min(max(progress, 0), 1))
                 }
             }
-            .animation(.snappy, value: progress)
+            .motionAnimation(.snappy, value: progress)
     }
 }
 

@@ -89,19 +89,21 @@ struct QuickAddSheet: View {
         field: QuickAddViewModel.Field,
         allowsDecimals: Bool
     ) -> some View {
-        HStack(spacing: Theme.Spacing.s) {
+        AdaptiveStack(spacing: Theme.Spacing.s) {
             Text(title)
-            TextField("0", text: text)
-                .keyboardType(allowsDecimals ? .decimalPad : .numberPad)
-                .multilineTextAlignment(.trailing)
-                .monospacedDigit()
-                .focused($focusedField, equals: field)
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel("\(title) in \(unit == "g" ? "grams" : "kilocalories")")
-            Text(unit)
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 36, alignment: .leading)
-                .accessibilityHidden(true)
+            HStack(spacing: Theme.Spacing.s) {
+                TextField("0", text: text)
+                    .keyboardType(allowsDecimals ? .decimalPad : .numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .monospacedDigit()
+                    .focused($focusedField, equals: field)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("\(title) in \(unit == "g" ? "grams" : "kilocalories")")
+                Text(unit)
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 36, alignment: .leading)
+                    .accessibilityHidden(true)
+            }
         }
         .font(.title3)
         .frame(minHeight: Theme.Size.primaryTapTarget)

@@ -57,7 +57,7 @@ struct LogWeightSheet: View {
                 }
             }
             .errorAlert($viewModel.errorAlert)
-            .sensoryFeedback(.success, trigger: savedCount)
+            .haptic(.success, trigger: savedCount)
         }
         .presentationDetents([.medium, .large])
     }

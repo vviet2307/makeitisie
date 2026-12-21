@@ -23,7 +23,7 @@ struct CardioProgressCard: View {
             }
             .buttonStyle(.plain)
 
-            HStack(alignment: .top) {
+            AdaptiveGrid(columns: 2) {
                 StatTile(
                     title: "This week",
                     value: "\(thisWeek?.minutes ?? 0) min",
@@ -55,15 +55,11 @@ struct CardioProgressView: View {
     var body: some View {
         List {
             Section {
-                Grid(alignment: .leading, horizontalSpacing: Theme.Spacing.s, verticalSpacing: Theme.Spacing.m) {
-                    GridRow {
-                        StatTile(title: "This week", value: "\(viewModel.weeks.last?.minutes ?? 0) min", detail: "Goal \(viewModel.targetMinutes) min")
-                        StatTile(title: "12-week average", value: "\(viewModel.averageMinutes) min", detail: "Per week")
-                    }
-                    GridRow {
-                        StatTile(title: "Sessions", value: "\(viewModel.totalSessions)", detail: "Last 12 weeks")
-                        StatTile(title: "Weeks on goal", value: "\(viewModel.weeksOnGoal) / \(viewModel.weeks.count)", detail: "\(viewModel.targetMinutes)+ min")
-                    }
+                AdaptiveGrid(columns: 2, spacing: Theme.Spacing.m) {
+                    StatTile(title: "This week", value: "\(viewModel.weeks.last?.minutes ?? 0) min", detail: "Goal \(viewModel.targetMinutes) min")
+                    StatTile(title: "12-week average", value: "\(viewModel.averageMinutes) min", detail: "Per week")
+                    StatTile(title: "Sessions", value: "\(viewModel.totalSessions)", detail: "Last 12 weeks")
+                    StatTile(title: "Weeks on goal", value: "\(viewModel.weeksOnGoal) / \(viewModel.weeks.count)", detail: "\(viewModel.targetMinutes)+ min")
                 }
                 .padding(.vertical, Theme.Spacing.xs)
             }
@@ -71,8 +67,11 @@ struct CardioProgressView: View {
             Section("Minutes per week") {
                 if viewModel.hasSessions {
                     WeeklyBarChart(
+                        title: "Cardio minutes per week",
+                        summary: viewModel.minutesChartSummary,
                         weeks: viewModel.weeks,
                         yLabel: "min",
+                        fractionDigits: 0,
                         goal: Double(viewModel.targetMinutes),
                         goalLabel: "Goal \(viewModel.targetMinutes) min",
                         value: { Double($0.minutes) },
@@ -89,8 +88,11 @@ struct CardioProgressView: View {
             Section("Distance per week") {
                 if viewModel.hasDistance {
                     WeeklyBarChart(
+                        title: "Cardio distance per week",
+                        summary: viewModel.distanceChartSummary,
                         weeks: viewModel.weeks,
                         yLabel: viewModel.distanceUnit.symbol,
+                        fractionDigits: 1,
                         goal: nil,
                         goalLabel: nil,
                         value: { viewModel.distanceValue($0) },
@@ -129,8 +131,12 @@ struct CardioProgressView: View {
 /// One bar per week, in the single series colour, with an optional dashed
 /// goal line and a read-out for the selected week.
 private struct WeeklyBarChart: View {
+    /// For VoiceOver's Audio Graph.
+    let title: String
+    let summary: String
     let weeks: [CardioWeek]
     let yLabel: String
+    let fractionDigits: Int
     let goal: Double?
     let goalLabel: String?
     let value: (CardioWeek) -> Double
@@ -182,6 +188,20 @@ private struct WeeklyBarChart: View {
         .chartXSelection(value: $selectedDate)
         .progressChartAxes()
         .frame(height: Theme.Chart.height)
+        .accessibilityChartDescriptor(DateChartDescriptor(
+            title: title,
+            summary: summary,
+            valueTitle: title,
+            valueUnit: yLabel,
+            fractionDigits: fractionDigits,
+            series: [
+                .init(
+                    name: title,
+                    isContinuous: false,
+                    points: weeks.map { .init(date: $0.start, value: value($0)) }
+                ),
+            ]
+        ))
     }
 }
 
@@ -226,6 +246,24 @@ private struct HeartRateChart: View {
         .chartXSelection(value: $selectedDate)
         .progressChartAxes()
         .frame(height: Theme.Chart.height)
+        .accessibilityChartDescriptor(descriptor)
+    }
+
+    private var descriptor: DateChartDescriptor {
+        let latest = points.last.map { " Latest \(CardioFormat.heartRate($0.bpm))." } ?? ""
+        return DateChartDescriptor(
+            title: "Average heart rate per session",
+            summary: "\(points.count) sessions with a heart rate.\(latest)",
+            valueTitle: "Heart rate",
+            valueUnit: "bpm",
+            series: [
+                .init(
+                    name: "Average heart rate",
+                    isContinuous: true,
+                    points: points.map { .init(date: $0.date, value: Double($0.bpm)) }
+                ),
+            ]
+        )
     }
 }
 

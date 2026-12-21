@@ -202,22 +202,15 @@ private struct RestSuggestionsSection: View {
                             .font(.body)
                             .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: Theme.Spacing.xs) {
-                            Button {
-                                withAnimation { model.accept(item) }
-                            } label: {
-                                Text(item.suggestion.acceptTitle)
-                                    .font(.headline)
-                                    .frame(maxWidth: .infinity, minHeight: Theme.Size.minimumTapTarget)
+                            Button(item.suggestion.acceptTitle) {
+                                withMotion { model.accept(item) }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.primary)
 
-                            Button {
-                                withAnimation { model.dismiss(item) }
-                            } label: {
-                                Text("Dismiss")
-                                    .frame(maxWidth: .infinity, minHeight: Theme.Size.minimumTapTarget)
+                            Button("Dismiss") {
+                                withMotion { model.dismiss(item) }
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.secondary)
                         }
                     }
                     .padding(.vertical, Theme.Spacing.xxs)
@@ -231,6 +224,7 @@ private struct RestSuggestionsSection: View {
             } footer: {
                 Text("Based on the rests you actually took over your last sessions. Targets stay inside each exercise's range and only change when you accept.")
             }
+            .haptic(.success, trigger: model.confirmations.count) { old, new in new > old }
         }
     }
 }

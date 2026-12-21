@@ -15,7 +15,7 @@ struct AttendanceCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            HStack(alignment: .top, spacing: Theme.Spacing.s) {
+            AdaptiveGrid(columns: 3) {
                 StatTile(title: "Streak", value: Self.days(streaks.current))
                 StatTile(title: "Best", value: Self.days(streaks.best))
                 StatTile(
@@ -120,6 +120,8 @@ private struct DayCell: View {
                     .font(.subheadline.weight(day.isToday ? .bold : .regular))
                     .monospacedDigit()
                     .foregroundStyle(numberStyle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 marker
                     .frame(height: 14)
             }
@@ -209,7 +211,7 @@ private struct AttendanceLegend: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Theme.Spacing.s) { entries }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), alignment: .leading, spacing: Theme.Spacing.xs) {
+            AdaptiveGrid(columns: 3, spacing: Theme.Spacing.xs) {
                 entries
             }
         }

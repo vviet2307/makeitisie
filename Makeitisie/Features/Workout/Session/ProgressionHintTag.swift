@@ -12,7 +12,7 @@ struct ProgressionHintTag: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             Button {
-                withAnimation(.snappy) { isExpanded.toggle() }
+                withMotion(.snappy) { isExpanded.toggle() }
             } label: {
                 HStack(spacing: Theme.Spacing.xxs) {
                     Image(systemName: hint.action.symbolName)

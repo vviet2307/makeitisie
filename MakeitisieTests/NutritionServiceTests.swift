@@ -293,9 +293,13 @@ struct NutritionServiceTests {
         #expect(viewModel.loggedCount == 1)
         let notice = try #require(viewModel.undoNotice)
         #expect(notice.foodName == "Banana")
+        #expect(viewModel.deletedCount == 0)
         viewModel.undo(notice)
         #expect(viewModel.undoNotice == nil)
         #expect(viewModel.day?.entries.isEmpty == true)
+        #expect(viewModel.deletedCount == 1)
+        viewModel.undo(notice)
+        #expect(viewModel.deletedCount == 1)
 
         viewModel.showToday()
         #expect(viewModel.isToday)

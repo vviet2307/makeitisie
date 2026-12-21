@@ -37,7 +37,7 @@ struct DaySwitcher: View {
 
             arrow(systemImage: "chevron.right", label: "Next day", isEnabled: canShowNext, action: onNext)
         }
-        .sensoryFeedback(.selection, trigger: title)
+        .haptic(.selection, trigger: title)
     }
 
     private func arrow(systemImage: String, label: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
@@ -91,16 +91,17 @@ struct RecentFoodsRow: View {
 }
 
 private struct FoodChip: View {
-    static let minWidth: CGFloat = 96
-    static let maxWidth: CGFloat = 180
-
     let food: SavedFood
+
+    /// Chip widths grow with the text, so names stay readable.
+    @ScaledMetric(relativeTo: .subheadline) private var minWidth: CGFloat = 96
+    @ScaledMetric(relativeTo: .subheadline) private var maxWidth: CGFloat = 180
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(food.name)
                 .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
+                .adaptiveLineLimit(1)
             Text(NutritionFormat.kcal(food.kcal))
                 .font(.caption)
                 .monospacedDigit()
@@ -109,7 +110,7 @@ private struct FoodChip: View {
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }
-        .frame(minWidth: Self.minWidth, maxWidth: Self.maxWidth, minHeight: Theme.Size.primaryTapTarget, alignment: .leading)
+        .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: Theme.Size.primaryTapTarget, alignment: .leading)
         .padding(.horizontal, Theme.Spacing.s)
         .padding(.vertical, Theme.Spacing.xs)
         .background(Theme.Palette.controlBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
@@ -118,10 +119,12 @@ private struct FoodChip: View {
 
 /// Each chip handles its own tap inside a list row.
 private struct FoodChipButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.7 : 1)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
@@ -131,7 +134,7 @@ struct FoodEntryRow: View {
     let entry: FoodEntry
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.s) {
+        AdaptiveStack(verticalAlignment: .firstTextBaseline, spacing: Theme.Spacing.s) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.displayName)
                     .font(.body.weight(.medium))
@@ -166,7 +169,7 @@ struct FoodUndoToast: View {
                 .foregroundStyle(Theme.Palette.completed)
             Text("Added \(foodName)")
                 .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
+                .adaptiveLineLimit(1)
             Spacer(minLength: Theme.Spacing.xs)
             Button("Undo", action: onUndo)
                 .font(.subheadline.weight(.bold))

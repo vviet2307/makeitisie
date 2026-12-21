@@ -49,27 +49,23 @@ private struct BodyWeightStats: View {
     let unit: WeightUnit
 
     var body: some View {
-        Grid(alignment: .leading, horizontalSpacing: Theme.Spacing.s, verticalSpacing: Theme.Spacing.m) {
-            GridRow {
-                StatTile(
-                    title: "Latest",
-                    value: BodyWeightFormat.weight(latest.kg, unit: unit),
-                    detail: latest.date.formatted(.dateTime.day().month(.abbreviated))
-                )
-                StatTile(title: "7-day average", value: BodyWeightFormat.weight(latest.averageKg, unit: unit))
-            }
-            GridRow {
-                StatTile(
-                    title: "Change",
-                    value: trend.changeKg.map { BodyWeightFormat.change($0, unit: unit) } ?? "–",
-                    detail: "Since first weigh-in"
-                )
-                StatTile(
-                    title: "Weekly rate",
-                    value: trend.weeklyRateKg.map { BodyWeightFormat.change($0, unit: unit, suffix: "/wk") } ?? "–",
-                    detail: trend.weeklyRateKg == nil ? "Needs a week of weigh-ins" : "Last 4 weeks"
-                )
-            }
+        AdaptiveGrid(columns: 2, spacing: Theme.Spacing.m) {
+            StatTile(
+                title: "Latest",
+                value: BodyWeightFormat.weight(latest.kg, unit: unit),
+                detail: latest.date.formatted(.dateTime.day().month(.abbreviated))
+            )
+            StatTile(title: "7-day average", value: BodyWeightFormat.weight(latest.averageKg, unit: unit))
+            StatTile(
+                title: "Change",
+                value: trend.changeKg.map { BodyWeightFormat.change($0, unit: unit) } ?? "–",
+                detail: "Since first weigh-in"
+            )
+            StatTile(
+                title: "Weekly rate",
+                value: trend.weeklyRateKg.map { BodyWeightFormat.change($0, unit: unit, suffix: "/wk") } ?? "–",
+                detail: trend.weeklyRateKg == nil ? "Needs a week of weigh-ins" : "Last 4 weeks"
+            )
         }
     }
 }
@@ -111,8 +107,7 @@ struct BodyWeightView: View {
 
             Section("Weigh-ins") {
                 if viewModel.entries.isEmpty {
-                    Text("No weigh-ins yet.")
-                        .foregroundStyle(.secondary)
+                    EmptyRowText("No weigh-ins yet. Log one to start your trend.")
                 }
                 ForEach(viewModel.entries) { day in
                     LabeledContent {
@@ -149,6 +144,7 @@ struct BodyWeightView: View {
                 onSaved: { viewModel.load() }
             )
         }
+        .haptic(.delete, trigger: viewModel.deletedCount)
         .errorAlert($viewModel.errorAlert)
         .onAppear { viewModel.load() }
     }
@@ -219,6 +215,33 @@ private struct BodyWeightChart: View {
         .chartXSelection(value: $selectedDate)
         .progressChartAxes()
         .frame(height: Theme.Chart.height)
+        .accessibilityChartDescriptor(descriptor)
+    }
+
+    private var descriptor: DateChartDescriptor {
+        let summary = days.last.map { latest in
+            "\(days.count) weigh-ins. Latest \(BodyWeightFormat.weight(latest.kg, unit: unit)), "
+                + "7-day average \(BodyWeightFormat.weight(latest.averageKg, unit: unit))."
+        } ?? "No weigh-ins."
+        return DateChartDescriptor(
+            title: "Body weight",
+            summary: summary,
+            valueTitle: "Weight",
+            valueUnit: unit.symbol,
+            fractionDigits: 1,
+            series: [
+                .init(
+                    name: Self.daily,
+                    isContinuous: false,
+                    points: days.map { .init(date: $0.date, value: unit.fromKilograms($0.kg)) }
+                ),
+                .init(
+                    name: Self.average,
+                    isContinuous: true,
+                    points: days.map { .init(date: $0.date, value: unit.fromKilograms($0.averageKg)) }
+                ),
+            ]
+        )
     }
 }
 

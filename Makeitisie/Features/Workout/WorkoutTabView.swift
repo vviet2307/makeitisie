@@ -59,7 +59,8 @@ struct WorkoutTabView: View {
                                 }
                             },
                             onWhy: { isShowingProgressionInfo = true },
-                            onDismissDeload: { withAnimation { viewModel.dismissDeloadWeek() } }
+                            onDismissDeload: { withMotion { viewModel.dismissDeloadWeek() } },
+                            onRetry: { viewModel.load() }
                         )
                     case .cardio:
                         CardioHomeView(
@@ -160,6 +161,7 @@ private struct LiftOverviewView: View {
     let onStart: (ProgramDay) -> Void
     let onWhy: () -> Void
     let onDismissDeload: () -> Void
+    let onRetry: () -> Void
 
     var body: some View {
         switch state {
@@ -173,21 +175,19 @@ private struct LiftOverviewView: View {
                 Text("Pick or import a program to see today's workout.")
             } actions: {
                 NavigationLink("Choose a program", value: WorkoutTabView.Route.programs)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.compactPrimary)
             }
         case let .emptyProgram(name):
-            ContentUnavailableView(
-                "\(name) has no days",
-                systemImage: "calendar.badge.exclamationmark",
-                description: Text("Add days to the program or choose another one.")
-            )
+            ContentUnavailableView {
+                Label("\(name) has no days", systemImage: "calendar.badge.exclamationmark")
+            } description: {
+                Text("Add days to the program or choose another one.")
+            } actions: {
+                NavigationLink("Open programs", value: WorkoutTabView.Route.programs)
+                    .buttonStyle(.compactPrimary)
+            }
         case let .failed(message):
-            ContentUnavailableView(
-                "Couldn't load today's workout",
-                systemImage: "exclamationmark.triangle",
-                description: Text(message)
-            )
+            LoadFailedView(title: "Couldn't load today's workout", message: message, onRetry: onRetry)
         case let .inProgress(workout):
             WorkoutInProgressCard(workout: workout)
         case let .ready(plan):
@@ -307,11 +307,11 @@ private struct TodayHeaderView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .textCase(.uppercase)
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveStack(verticalAlignment: .firstTextBaseline) {
                 Text(plan.dayPosition)
                     .font(.largeTitle.bold())
                     .monospacedDigit()
-                Spacer()
+                Spacer(minLength: Theme.Spacing.xs)
                 TagView(text: plan.programName, tint: .accentColor)
             }
             Text(plan.focus)
@@ -327,15 +327,15 @@ private struct PlannedExerciseCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveStack(verticalAlignment: .firstTextBaseline) {
                 Text(exercise.name)
                     .font(.title3.weight(.semibold))
-                Spacer()
+                Spacer(minLength: Theme.Spacing.xs)
                 Text(exercise.setsAndReps)
                     .font(.headline)
                     .monospacedDigit()
             }
-            HStack(spacing: Theme.Spacing.xs) {
+            AdaptiveStack(spacing: Theme.Spacing.xs) {
                 TagView(text: exercise.category.displayName)
                 TagView(text: "Rest \(exercise.restRange.formatted)", systemImage: "timer")
             }

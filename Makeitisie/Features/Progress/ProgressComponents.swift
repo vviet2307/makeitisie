@@ -1,3 +1,4 @@
+import Accessibility
 import Charts
 import SwiftUI
 
@@ -16,13 +17,13 @@ struct StatTile: View {
             Text(value)
                 .font(.title2.bold())
                 .monospacedDigit()
-                .lineLimit(1)
+                .adaptiveLineLimit(1)
                 .minimumScaleFactor(0.7)
             if let detail {
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .adaptiveLineLimit(1)
                     .minimumScaleFactor(0.8)
             }
         }
@@ -108,6 +109,73 @@ struct ChartReadout: View {
     private var dateText: String {
         let formatted = date.formatted(.dateTime.day().month(.abbreviated).year())
         return datePrefix.map { "\($0) \(formatted)" } ?? formatted
+    }
+}
+
+/// The Audio Graph behind a date-based chart: VoiceOver reads its title
+/// and summary, steps through the points and can play each series as tones.
+struct DateChartDescriptor: AXChartDescriptorRepresentable {
+    struct Point {
+        let date: Date
+        let value: Double
+    }
+
+    struct Series {
+        let name: String
+        /// Lines are continuous; bars and separate dots are not.
+        let isContinuous: Bool
+        let points: [Point]
+    }
+
+    let title: String
+    let summary: String
+    /// "Weight", "Minutes", "Heart rate".
+    let valueTitle: String
+    /// Spoken after each value: "kg", "min", "bpm".
+    let valueUnit: String
+    var fractionDigits = 0
+    let series: [Series]
+
+    func makeChartDescriptor() -> AXChartDescriptor {
+        let points = series.flatMap(\.points)
+        let unit = valueUnit
+        let digits = max(fractionDigits, 0)
+        let xAxis = AXNumericDataAxisDescriptor(
+            title: "Date",
+            range: Self.range(of: points.map { $0.date.timeIntervalSinceReferenceDate }),
+            gridlinePositions: []
+        ) { seconds in
+            Date(timeIntervalSinceReferenceDate: seconds).formatted(date: .abbreviated, time: .omitted)
+        }
+        let yAxis = AXNumericDataAxisDescriptor(
+            title: valueTitle,
+            range: Self.range(of: points.map(\.value)),
+            gridlinePositions: []
+        ) { value in
+            "\(value.formatted(.number.precision(.fractionLength(0...digits)))) \(unit)"
+        }
+        return AXChartDescriptor(
+            title: title,
+            summary: summary,
+            xAxis: xAxis,
+            yAxis: yAxis,
+            additionalAxes: [],
+            series: series.map { item in
+                AXDataSeriesDescriptor(
+                    name: item.name,
+                    isContinuous: item.isContinuous,
+                    dataPoints: item.points.map { point in
+                        AXDataPoint(x: point.date.timeIntervalSinceReferenceDate, y: point.value)
+                    }
+                )
+            }
+        )
+    }
+
+    /// Lowest to highest value; `0...1` with nothing to show.
+    static func range(of values: [Double]) -> ClosedRange<Double> {
+        guard let low = values.min(), let high = values.max() else { return 0...1 }
+        return low...high
     }
 }
 

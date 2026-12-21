@@ -31,9 +31,9 @@ struct NutritionTabView: View {
                         isToday: viewModel.isToday,
                         canShowPrevious: viewModel.canShowPreviousDay,
                         canShowNext: viewModel.canShowNextDay,
-                        onPrevious: { withAnimation(.snappy) { viewModel.showPreviousDay() } },
-                        onNext: { withAnimation(.snappy) { viewModel.showNextDay() } },
-                        onToday: { withAnimation(.snappy) { viewModel.showToday() } }
+                        onPrevious: { withMotion(.snappy) { viewModel.showPreviousDay() } },
+                        onNext: { withMotion(.snappy) { viewModel.showNextDay() } },
+                        onToday: { withMotion(.snappy) { viewModel.showToday() } }
                     )
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
@@ -91,13 +91,14 @@ struct NutritionTabView: View {
             .safeAreaInset(edge: .bottom) {
                 bottomBar
             }
-            .animation(.snappy, value: viewModel.undoNotice)
+            .motionAnimation(.snappy, value: viewModel.undoNotice)
             .sheet(isPresented: $isAddingFood) {
                 QuickAddSheet(nutrition: services.nutrition, day: viewModel.selectedDay) {
                     viewModel.foodLogged()
                 }
             }
-            .sensoryFeedback(.success, trigger: viewModel.loggedCount)
+            .haptic(.success, trigger: viewModel.loggedCount)
+            .haptic(.delete, trigger: viewModel.deletedCount)
             .errorAlert($viewModel.errorAlert)
             .onAppear { viewModel.load() }
             .onChange(of: scenePhase) { _, phase in
@@ -128,16 +129,15 @@ struct NutritionTabView: View {
         Section {
             let entries = viewModel.day?.entries ?? []
             if entries.isEmpty {
-                Text(viewModel.isToday ? "Nothing logged today yet." : "Nothing logged on this day.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(minHeight: Theme.Size.minimumTapTarget)
+                EmptyRowText(viewModel.isToday
+                    ? "Nothing logged today yet. Tap Add food or a saved food."
+                    : "Nothing logged on this day. Tap Add food to log it now.")
             } else {
                 ForEach(entries) { entry in
                     FoodEntryRow(entry: entry)
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             Button(role: .destructive) {
-                                withAnimation { viewModel.delete(entry) }
+                                withMotion { viewModel.delete(entry) }
                             } label: {
                                 Label("Delete", systemImage: "trash")
                             }
@@ -161,13 +161,13 @@ struct NutritionTabView: View {
         VStack(spacing: Theme.Spacing.s) {
             if let notice = viewModel.undoNotice {
                 FoodUndoToast(foodName: notice.foodName) {
-                    withAnimation { viewModel.undo(notice) }
+                    withMotion { viewModel.undo(notice) }
                 }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .slideTransition(from: .bottom)
                 .task(id: notice.id) {
                     UIAccessibility.post(notification: .announcement, argument: "Added \(notice.foodName)")
                     try? await Task.sleep(for: Self.undoDuration)
-                    withAnimation { viewModel.clearUndoNotice(notice) }
+                    withMotion { viewModel.clearUndoNotice(notice) }
                 }
             }
 
