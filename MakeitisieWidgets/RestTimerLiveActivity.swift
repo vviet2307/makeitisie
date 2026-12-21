@@ -151,6 +151,8 @@ struct RestSetInfo: View {
             Text(state.exerciseName ?? "Next set")
                 .font(.headline)
                 .foregroundStyle(.white)
+                // "Barbell Bench Press" beside the big clock: shrink, don't cut.
+                .minimumScaleFactor(0.75)
             Group {
                 if state.isDuo, state.mode == .resting {
                     DuoTurnLine(state: state)
@@ -263,12 +265,12 @@ struct RestLockScreenView: View {
                     RestHeaderLabel(look: look)
                     RestSetInfo(state: look.state, alignment: .leading)
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
                 RestClockText(look: look)
                     .font(.system(size: 44, weight: .bold, design: .rounded))
                     .foregroundStyle(look.tint)
                     .minimumScaleFactor(0.6)
-                    .frame(maxWidth: 150, alignment: .trailing)
+                    .frame(maxWidth: 136, alignment: .trailing)
             }
             RestControls(look: look)
         }

@@ -330,6 +330,26 @@ struct WorkoutSessionServiceTests {
         #expect(afterLast.nextSet?.count == second.orderedSets.count)
     }
 
+    @Test("A weight changed during the rest shows on the Lock Screen before the set is logged")
+    func restFollowsDraft() throws {
+        let session = try workouts.start(day: try nextDay(), now: t0)
+        let bench = try #require(session.orderedExercises.first)
+        let rows = bench.orderedSets
+        try workouts.log(rows[0], weightKg: 625, reps: 6, rir: nil, now: at(60))
+        let before = try #require(workouts.timer.phase.restTimer)
+        #expect(before.nextSet?.weightKg == 625)
+
+        workouts.showDraft(weightKg: 62.5, reps: 8, for: rows[1])
+        let after = try #require(workouts.timer.phase.restTimer)
+        #expect(after.nextSet == SetPlan(number: 2, count: rows.count, weightKg: 62.5, reps: 8))
+        #expect(after.startedAt == before.startedAt)
+        #expect(rows[1].weightKg == 625, "The plan itself changes only when the set is logged")
+
+        // Editing a later set leaves the next one as planned.
+        workouts.showDraft(weightKg: 40, reps: 5, for: rows[2])
+        #expect(workouts.timer.phase.restTimer?.nextSet == before.nextSet)
+    }
+
     @Test("Editing the workout mid-rest keeps the rest pointed at the next set")
     func restFollowsEdits() throws {
         let session = try workouts.start(day: try nextDay(), now: t0)

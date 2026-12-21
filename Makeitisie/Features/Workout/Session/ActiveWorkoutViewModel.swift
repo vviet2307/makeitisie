@@ -225,6 +225,7 @@ final class ActiveWorkoutViewModel {
             reps: set.achievedReps ?? set.targetReps,
             rir: set.rir
         )
+        showDraftInRest()
     }
 
     var focusedSet: LoggedSet? {
@@ -235,21 +236,31 @@ final class ActiveWorkoutViewModel {
     func incrementWeight() {
         guard let weight = draft?.weightKg else { return }
         draft?.weightKg = weightStepper.increment(kilograms: weight)
+        showDraftInRest()
     }
 
     func decrementWeight() {
         guard let weight = draft?.weightKg else { return }
         draft?.weightKg = weightStepper.decrement(kilograms: weight)
+        showDraftInRest()
     }
 
     func incrementReps() {
         guard let reps = draft?.reps, reps < SetLoggingLimits.reps.upperBound else { return }
         draft?.reps = reps + 1
+        showDraftInRest()
     }
 
     func decrementReps() {
         guard let reps = draft?.reps, reps > SetLoggingLimits.reps.lowerBound else { return }
         draft?.reps = reps - 1
+        showDraftInRest()
+    }
+
+    /// Keeps the Lock Screen and the rest alerts on the numbers in the card.
+    private func showDraftInRest() {
+        guard let draft, let set = focusedSet else { return }
+        workouts.showDraft(weightKg: draft.weightKg, reps: draft.reps, for: set)
     }
 
     var rir: Int? {

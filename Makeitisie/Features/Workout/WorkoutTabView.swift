@@ -128,6 +128,14 @@ struct WorkoutTabView: View {
                 }
             }
         }
+        // A workout reopened at launch is pushed from `onAppear`, and iOS then
+        // doesn't call `onAppear` again on the way back. Without this, a
+        // finished workout would keep its Resume button.
+        .onChange(of: path.isEmpty) { _, isEmpty in
+            guard isEmpty else { return }
+            viewModel.load()
+            cardioViewModel.load()
+        }
     }
 
     private var isLiftInProgress: Bool {
