@@ -476,8 +476,9 @@ into an AI assistant along with your goals.
 - **Colours.** `Theme.Palette` names each state (rest in range, over, PR, partner,
   error, …) and maps it to one of six hues. Each hue has a darker light-mode shade, so
   text passes 4.5:1 contrast on white, grouped backgrounds and its own tinted tag, and
-  the vivid shade in dark mode. The accent is #005FB8 in light mode, #4CC2FF in dark
-  mode, with Increase Contrast variants. Status is never colour alone: rest rows say
+  the vivid shade in dark mode. The accent is #8B0000 (RGB 139, 0, 0) in light and dark
+  mode, with Increase Contrast variants (#6E0000 light, #AA0000 dark); filled
+  buttons put white text on it. Status is never colour alone: rest rows say
   **short** / **long**, tags carry an icon or a word.
 - **Buttons.** `.primary` (filled, 56 pt) for the one main action, `.secondary` for
   the rest, `.compactPrimary` / `.compactSecondary` (44 pt) inside lists and empty

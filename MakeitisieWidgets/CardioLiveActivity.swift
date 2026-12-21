@@ -60,8 +60,8 @@ struct CardioActivityLook {
     let state: CardioActivityState
     let isStale: Bool
 
-    /// Matches the app's accent colour (dark appearance).
-    static var running: Color { Color(red: 0.298, green: 0.761, blue: 1) }
+    /// Matches the app's accent colour, RGB 139, 0, 0.
+    static var running: Color { Color(red: 139 / 255, green: 0, blue: 0) }
     static var work: Color { .orange }
     static var rest: Color { .green }
 

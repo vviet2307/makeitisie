@@ -41,7 +41,10 @@ struct DuoTurnBar: View {
                 Label(isPartnerTurn ? "Swap to you" : "Swap to \(partnerName)", systemImage: "arrow.left.arrow.right")
                     .frame(minWidth: 150)
             }
-            .buttonStyle(.primary(fill: isPartnerTurn ? Color.accentColor : Theme.Palette.partner))
+            .buttonStyle(.primary(
+                fill: isPartnerTurn ? Color.accentColor : Theme.Palette.partner,
+                label: isPartnerTurn ? Color.white : Color(.systemBackground)
+            ))
             .accessibilityHint("Hands the turn over without logging a set")
         }
         .padding(Theme.Spacing.s)

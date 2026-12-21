@@ -52,11 +52,13 @@ struct FilledButtonLayout {
     static let compact = FilledButtonLayout(fillsWidth: false, minHeight: Theme.Size.minimumTapTarget)
 }
 
-/// The primary action: a filled button whose text inverts with the scheme
-/// (white on the deeper light-mode fill, black on the bright dark-mode
-/// fill), so every fill the app uses keeps over 4.5:1 with its text.
+/// The primary action: a filled button. On the accent's deep red the text is
+/// white in both schemes; other fills pass a text colour that inverts with
+/// the scheme (white on the deeper light-mode fill, black on the bright
+/// dark-mode fill), so every fill the app uses keeps over 4.5:1 with its text.
 struct PrimaryButtonStyle: ButtonStyle {
     var fill: Color = .accentColor
+    var label: Color = .white
     var layout: FilledButtonLayout = .wide
 
     @Environment(\.isEnabled) private var isEnabled
@@ -64,7 +66,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .modifier(FilledButtonShape(layout: layout, isPressed: configuration.isPressed))
-            .foregroundStyle(Color(.systemBackground))
+            .foregroundStyle(label)
             .background(
                 fill.opacity(isEnabled ? 1 : 0.4),
                 in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
@@ -119,9 +121,10 @@ private struct FilledButtonShape: ViewModifier {
 extension ButtonStyle where Self == PrimaryButtonStyle {
     static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
 
-    /// The primary style in another fill, e.g. the Duo partner's colour.
-    static func primary(fill: Color) -> PrimaryButtonStyle {
-        PrimaryButtonStyle(fill: fill)
+    /// The primary style in another fill, e.g. the Duo partner's colour. Its
+    /// text inverts with the scheme unless `label` says otherwise.
+    static func primary(fill: Color, label: Color = Color(.systemBackground)) -> PrimaryButtonStyle {
+        PrimaryButtonStyle(fill: fill, label: label)
     }
 
     static var compactPrimary: PrimaryButtonStyle { PrimaryButtonStyle(layout: .compact) }

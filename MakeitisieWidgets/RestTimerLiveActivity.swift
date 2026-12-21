@@ -68,8 +68,8 @@ struct RestTimerLook {
     /// True once iOS has marked the content stale, i.e. the rest target passed.
     let isStale: Bool
 
-    /// Matches the app's accent colour (dark appearance).
-    static var running: Color { Color(red: 0.298, green: 0.761, blue: 1) }
+    /// Matches the app's accent colour, RGB 139, 0, 0.
+    static var running: Color { Color(red: 139 / 255, green: 0, blue: 0) }
     /// Matches the app's "good to go" rest colour.
     static var ready: Color { .green }
 
