@@ -4,6 +4,8 @@ A local-only iOS app for gym sessions (strength + cardio) and daily macros, buil
 training in a calorie deficit. Swift 6, SwiftUI, SwiftData, iOS 17+. No account, no
 backend, no network calls, no third-party dependencies.
 
+**To install it on your iPhone, follow [Install on your iPhone](#install-on-your-iphone).**
+
 ## Status
 
 Built in phases; each phase is a working, testable build.
@@ -20,39 +22,157 @@ Built in phases; each phase is a working, testable build.
 | 8 | Cardio mode, intervals, cardio Live Activity, nutrition link, cardio charts | **Done** |
 | 9 | Polish: haptics, empty states, accessibility, light/dark check | **Done** |
 
-## Requirements
+## Install on your iPhone
 
-- Xcode 16 or later (Swift 6 language mode, Swift Testing, synchronized folders)
-- iOS 17.0+ (iPhone)
-- An Apple ID in Xcode for signing (a free account works for running on your own iPhone)
+Makeitisie isn't on the App Store. You build it from this repo with Xcode and install
+it on your own iPhone. A free Apple ID is enough. It takes about 15 minutes the
+first time.
 
-## Xcode setup
+### What you need
+
+- **A Mac** with **Xcode 16 or later** (free on the Mac App Store), opened once so it
+  can install its components.
+- **An iPhone on iOS 17 or later**, and a USB cable for the first install.
+- **An Apple ID.** A free one works; a paid Apple Developer account removes the
+  7-day limit described in step 9.
+- **About 10 GB of free disk space** for Xcode's build files. Builds fail with odd
+  errors when the disk is full.
+
+### 1. Download the project
+
+With Git:
+
+```bash
+git clone https://github.com/vviet2307/makeitisie.git
+```
+
+Or, without Git, click **Code → Download ZIP** on the
+[GitHub page](https://github.com/vviet2307/makeitisie) and unzip it.
+
+### 2. Use your own identifiers
+
+Skip this step if you are vviet2307. Everyone else needs it.
+
+Bundle identifiers are unique across all Apple accounts. The project's
+`com.vviet2307…` identifiers are already taken, so Xcode would refuse them with
+"Failed Registering Bundle Identifier". Pick a prefix of your own, usually `com.`
+followed by your name with no spaces. Then, in the project folder, run:
+
+```bash
+./scripts/set-bundle-prefix.sh com.yourname
+```
+
+This sets the app to `com.yourname.makeitisie`, the widget to
+`com.yourname.makeitisie.widgets`, the tests to `com.yourname.makeitisie.tests`, and
+the App Group to `group.com.yourname.makeitisie`. Run it again to choose another
+prefix.
+
+### 3. Open the project and sign in
+
+1. Double-click **`Makeitisie.xcodeproj`**. The core package resolves by itself; it
+   is a local folder, so nothing is downloaded.
+2. In Xcode → **Settings… → Accounts**, click **+** → **Apple ID**, and sign in.
+
+### 4. Choose your team
+
+Click the blue **Makeitisie** project icon at the top of the left sidebar. Then, for
+each of the three targets (**Makeitisie**, **MakeitisieWidgets** and
+**MakeitisieTests**):
+
+1. Select the target, then open the **Signing & Capabilities** tab.
+2. Leave **Automatically manage signing** ticked.
+3. Under **Team**, pick your name. With a free Apple ID it says "(Personal Team)".
+
+On **Makeitisie** and **MakeitisieWidgets**, also check:
+
+- **Bundle Identifier** is the app's identifier: `com.….makeitisie` on the app and
+  `com.….makeitisie.widgets` on the widget. Don't type the App Group (the
+  `group.…` name) here.
+- Further down, **App Groups** lists `group.com.….makeitisie` with its box ticked.
+  This is the only place the `group.` name goes; Xcode registers it on your account.
+
+The Status line shows no errors once all of this is right.
+
+### 5. Turn on Developer Mode on the iPhone
+
+1. Connect the iPhone to the Mac with the cable and unlock it. Tap **Trust** if it
+   asks whether to trust this computer.
+2. On the iPhone, open **Settings → Privacy & Security → Developer Mode**, turn it on
+   and let the phone restart. Confirm **Turn On** when it comes back.
+
+If **Developer Mode** isn't listed yet, pick the iPhone in Xcode once (step 6); the
+setting appears after that.
+
+### 6. Build and run
+
+1. In the bar at the top of Xcode, check that the scheme is **Makeitisie**.
+2. In the device menu next to it, choose your iPhone.
+3. Press **⌘R** (or the ▶ button).
+
+The first build takes a few minutes. Xcode may also spend a while "preparing" the
+iPhone the first time you connect it.
+
+### 7. Trust the developer on the iPhone
+
+The first launch is blocked with "Untrusted Developer". On the iPhone, open
+**Settings → General → VPN & Device Management**, tap your Apple ID under
+**Developer App**, then tap **Trust**. Open Makeitisie from the home screen.
+
+### 8. First run
+
+- The app asks for notification permission the first time a rest timer starts.
+  Allow it to get the rest alert and the Live Activity alerts.
+- Everything stays on the phone. There's no account, no network and no data
+  collection.
+
+### 9. Keeping it installed and up to date
+
+- **With a free Apple ID the app expires after 7 days.** It then won't open, but your
+  data stays. Connect the iPhone and press **⌘R** again to renew it for 7 days.
+  A paid Apple Developer account extends this to a year.
+- A free Apple ID can have up to 3 apps installed this way at a time.
+- **To update:** run `git pull` in the project folder (or download the ZIP again), then
+  press **⌘R** with the iPhone connected. Your workouts and food logs are kept.
+  If you downloaded a fresh copy, run the prefix script again first (step 2).
+- Deleting the app from the iPhone deletes all its data. To keep a program, export
+  it first: the **Programs** button at the top of the Workout tab → open the program
+  → **Export**.
+
+### Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| **Failed Registering Bundle Identifier** … "is not available" | The identifier is taken. Run the prefix script (step 2) with a prefix of your own, then click **Try Again**. Also check the **Bundle Identifier** field doesn't contain the `group.…` App Group name. |
+| **No profiles for '…' were found** | Follows from the error above. Fix that one, and check a **Team** is picked on every target. |
+| **Communication with Apple failed** / no devices registered | Connect and unlock the iPhone, pick it in the device menu, then click **Try Again**. A free team can only sign for a device that's connected. |
+| **Developer Mode disabled** | Step 5. |
+| **Untrusted Developer** on the iPhone | Step 7. |
+| The app opens then closes at once | Usually the App Group: on both targets, check **App Groups** lists the same `group.…` identifier with its box ticked, then run again. |
+| **The maximum number of apps for free development profiles has been reached** | A free Apple ID allows 3 sideloaded apps. Delete one you installed from Xcode, then run again. |
+| The app won't open after a week | The free 7-day signature expired. Connect the iPhone and press **⌘R**. |
+| Build fails with "No space left on device" or similar | Free up disk space; deleting `~/Library/Developer/Xcode/DerivedData` is safe and Xcode rebuilds it. |
+| The iPhone isn't in the device menu | Unlock it, tap **Trust**, try another cable or port, and wait for Xcode to finish preparing it (Window → Devices and Simulators shows the progress). |
+| Xcode says the iPhone's iOS version isn't supported | Update Xcode from the Mac App Store. |
+
+### Try it in the Simulator instead
+
+No iPhone needed: pick any iPhone simulator in the device menu and press **⌘R**. You
+still need a **Team** on the app and widget targets, because the App Group needs
+signing. Live Activities, the Dynamic Island and haptics only fully work on a real
+iPhone.
+
+## Developer setup
 
 The project is generated from [`project.yml`](project.yml) with
 [XcodeGen](https://github.com/yonaskolb/XcodeGen), and the generated
-`Makeitisie.xcodeproj` is committed, so you don't need XcodeGen to build.
+`Makeitisie.xcodeproj` is committed, so you don't need XcodeGen to build. Requirements:
+Xcode 16 or later (Swift 6 language mode, Swift Testing, synchronized folders),
+iOS 17.0+ (iPhone).
 
-1. Clone the repo and open `Makeitisie.xcodeproj`.
-2. Select the **Makeitisie** target → **Signing & Capabilities**:
-   - **Team:** pick your team. Keep *Automatically manage signing* on.
-   - **App Groups** is already listed with `group.com.vviet2307.makeitisie`. Make sure
-     its checkbox is ticked; Xcode registers the group on your account at the first build.
-3. Select the **MakeitisieWidgets** target (the Live Activity) → **Signing &
-   Capabilities**: pick the same **Team** and make sure the same App Group is ticked.
-4. Do the same **Team** selection for the **MakeitisieTests** target.
-5. Pick an iPhone simulator or your device and press **⌘R**. Run the **Makeitisie**
-   scheme; the widget extension is built and embedded with it.
-
-If Xcode says a bundle identifier or the App Group is unavailable (identifiers are
-global across Apple accounts), use your own prefix everywhere:
-
-- `project.yml`: `bundleIdPrefix`, the three `PRODUCT_BUNDLE_IDENTIFIER` values and both
-  `com.apple.security.application-groups` entries
-- `Shared/AppGroup.swift`: `AppGroup.identifier`
-
-then run `xcodegen generate` (`brew install xcodegen`). Without XcodeGen, change the
-same values in Xcode's target settings and in both `.entitlements` files in `Config/`.
-The widget's identifier must start with the app's (`<app id>.widgets`).
+`scripts/set-bundle-prefix.sh` changes the identifiers in `project.yml`, the Xcode
+project, both `.entitlements` files in `Config/` and `Shared/AppGroup.swift`
+(`AppGroup.identifier`). To change them by hand instead, edit the same places. The
+widget's identifier must start with the app's (`<app id>.widgets`).
 
 **Optional: Time Sensitive Notifications.** With this capability the rest alert
 breaks through Focus modes. It isn't on by default because some Apple accounts can't
