@@ -189,7 +189,8 @@ private struct HistorySection: View {
             ForEach(sessions) { session in
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(session.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
+                        // No weekday: it doesn't fit next to two badges.
+                        Text(session.date, format: .dateTime.day().month(.abbreviated).year())
                             .font(.body.weight(.semibold))
                         Spacer()
                         ForEach(session.records, id: \.self) { kind in
