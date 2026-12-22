@@ -12,3 +12,7 @@ Packages/**/.swiftpm/
 
 # macOS
 .DS_Store
+
+# promo/render.mjs: frames unpacked from the clips
+promo/.frames/
+.gstack/

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Makeitisie guide</title>
+<style>
+/* Colours are the app's own, from DesignSystem/Theme.swift (dark). See brand.md. */
+@font-face { font-family: SF; src: url(file:///System/Library/Fonts/SFNS.ttf); font-weight: 1 1000; font-stretch: 30% 150%; }
+@font-face { font-family: SFR; src: url(file:///System/Library/Fonts/SFNSRounded.ttf); font-weight: 1 1000; }
+:root { --ground: #060203; --deep: #8b0000; --accent: #ff4d4d; --green: #30d158; --purple: #c77dff; --blue: #338ced; --card: #1c1c1e; --sec: rgba(235,235,245,.62); }
+* { box-sizing: border-box; margin: 0; }
+html, body { background: #000; overflow: hidden; }
+#stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--ground); color: #fff; font-family: SF, system-ui; -webkit-font-smoothing: antialiased; }
+#stage > * { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.t { white-space: nowrap; font-weight: 860; font-stretch: 112%; letter-spacing: -.03em; }
+.m { display: block; overflow: hidden; padding: 0 .06em .12em 0; margin-bottom: -.12em; }
+.m > span { display: inline-block; }
+.r { font-family: SFR; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+.box { overflow: hidden; }
+/* The phone, in the recording's own pixels: 1206 × 2622. */
+.phone { width: 1206px; height: 2622px; border-radius: 172px; background: #000; box-shadow: 0 0 0 18px #2b2728, 0 0 0 22px #4a4546; }
+.phone img, .phone .clip { position: absolute; left: 0; top: 0; border-radius: 172px; }
+.phone .clip { overflow: hidden; border-radius: 0; }
+.piece { overflow: hidden; }
+.piece img { position: absolute; left: 0; top: 0; }
+.ghost { border: 3px dashed rgba(255,255,255,.55); }
+svg { position: absolute; left: 0; top: 0; overflow: visible; }
+</style>
+<body>
+<div id="stage"></div>
+<script src="timeline.js"></script>
+<script src="scenes.js"></script>
+</body>
+</html>
