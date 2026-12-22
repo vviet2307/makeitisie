@@ -41,27 +41,18 @@ public struct ProteinReminder: Equatable, Sendable {
         proteinTargetTomorrow: Int?,
         calendar: Calendar = .current
     ) -> [ProteinReminder] {
-        let minute = Swift.min(Swift.max(minuteOfDay, 0), 24 * 60 - 1)
         let today = calendar.startOfDay(for: now)
         var reminders: [ProteinReminder] = []
 
         if let grams = proteinToGoToday, grams > 0,
-           let date = Self.wallClock(on: today, minute: minute, calendar: calendar), date > now {
+           let date = calendar.wallClock(on: today, minuteOfDay: minuteOfDay), date > now {
             reminders.append(ProteinReminder(kind: .today, fireDate: date, grams: grams))
         }
         if let grams = proteinTargetTomorrow, grams > 0,
            let tomorrow = calendar.date(byAdding: .day, value: 1, to: today),
-           let date = Self.wallClock(on: tomorrow, minute: minute, calendar: calendar) {
+           let date = calendar.wallClock(on: tomorrow, minuteOfDay: minuteOfDay) {
             reminders.append(ProteinReminder(kind: .tomorrow, fireDate: date, grams: grams))
         }
         return reminders
-    }
-
-    /// The wall-clock time on `day`, following daylight-saving changes.
-    private static func wallClock(on day: Date, minute: Int, calendar: Calendar) -> Date? {
-        var components = calendar.dateComponents([.year, .month, .day], from: day)
-        components.hour = minute / 60
-        components.minute = minute % 60
-        return calendar.date(from: components)
     }
 }

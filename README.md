@@ -21,6 +21,7 @@ Built in phases; each phase is a working, testable build.
 | 7 | Nutrition tab: remaining macros, quick add, saved foods, target calculator | **Done** |
 | 8 | Cardio mode, intervals, cardio Live Activity, nutrition link, cardio charts | **Done** |
 | 9 | Polish: haptics, empty states, accessibility, light/dark check | **Done** |
+| 10 | Workout history with corrections, backup and restore, gym reminders, first-run setup, typed weights | **Built and unit-tested**; go through [Testing Phase 10](#testing-phase-10) before relying on it |
 
 ## Install on your iPhone
 
@@ -120,6 +121,7 @@ The first launch is blocked with "Untrusted Developer". On the iPhone, open
 
 ### 8. First run
 
+- Pick your units and training days, or restore a backup from another iPhone.
 - The app asks for notification permission the first time a rest timer starts.
   Allow it to get the rest alert and the Live Activity alerts.
 - Everything stays on the phone. There's no account, no network and no data
@@ -134,9 +136,9 @@ The first launch is blocked with "Untrusted Developer". On the iPhone, open
 - **To update:** run `git pull` in the project folder (or download the ZIP again), then
   press **⌘R** with the iPhone connected. Your workouts and food logs are kept.
   If you downloaded a fresh copy, run the prefix script again first (step 2).
-- Deleting the app from the iPhone deletes all its data. To keep a program, export
-  it first: the **Programs** button at the top of the Workout tab → open the program
-  → **Export**.
+- Deleting the app from the iPhone deletes all its data. Save a backup first:
+  **Settings → Backup → Back up now**. To keep or share only a program, export it: the
+  **Programs** button at the top of the Workout tab → open the program → **Export**.
 
 ### Troubleshooting
 
@@ -202,7 +204,8 @@ What's configured:
   targets, the protein reminder's inputs, the Nutrition screens' view models, cardio
   sessions (one at a time, finishing, past sessions, deleting, start options, the
   nutrition link, the deficit check, the HIIT guard), the Cardio screens' view
-  models, and the design system's rules: which haptic each event plays, when layouts
+  models, correcting and deleting finished workouts, a backup restored onto a second
+  store, gym reminders, who sees the first-run setup, and the design system's rules: which haptic each event plays, when layouts
   switch for accessibility text sizes, rest notes and chart axis ranges) and
   `MakeitisieCoreTests`
   (domain logic, including what the Live Activity and the rest alerts show, rest advice
@@ -210,8 +213,9 @@ What's configured:
   attendance calendar and streaks, exercise progress, the body-weight trend, the macro
   budget, the target calculator, food entry rules, protein reminder timing, cardio
   calorie estimates, heart-rate zones, interval schedules and cues, the cardio Live
-  Activity state, weekly cardio stats and the HIIT guard). Tests never start Live
-  Activities or notifications.
+  Activity state, weekly cardio stats, the HIIT guard, the backup file format and its
+  validation, gym reminder timing, typed weights and forgotten workouts). Tests never
+  start Live Activities or notifications.
 - The core package also runs without a simulator:
   `cd Packages/MakeitisieCore && swift test`.
 
@@ -248,18 +252,21 @@ Makeitisie/
   Services/       workouts + Duo mode + timer, Live Activity + rest alerts, rest
                   suggestions, progression, progress, nutrition + protein reminder,
                   cardio + its Live Activity and interval cues, program editing,
-                  import/export, seeding
-  Features/       Workout (+ Session, Duo), Cardio, Programs (+ Editor), Exercises,
-                  Progress, Nutrition, Settings (view + view model)
+                  import/export, workout history, backup + restore, gym
+                  reminders, first-run state, seeding
+  Features/       Welcome, Workout (+ Session, Duo), Cardio, Programs (+ Editor),
+                  Exercises, Progress, History, Nutrition, Settings (view + view
+                  model)
   DesignSystem/   theme tokens, shared components, haptics, motion, adaptive
                   layout, error alerts (+ a preview catalog)
 MakeitisieWidgets/ the rest timer and cardio Live Activities (Lock Screen + Dynamic
                   Island)
 Shared/           compiled into app and extension: App Group id, Live Activity
-                  attributes, the Skip rest / +15 s intents
+                  attributes, the Skip rest / +15 s intents, the privacy manifest
 Packages/MakeitisieCore/  domain logic + tests, no UI or persistence imports
 Config/           Info.plist and entitlements
 docs/             program format, JSON Schema, examples
+promo/            the guide video and the scripts that render it
 ```
 
 ### Decisions worth knowing
@@ -324,6 +331,9 @@ docs/             program format, JSON Schema, examples
   day after the one trained (so "Train another day" keeps the rotation sensible), and
   marks the day as a lift day for attendance. A workout with nothing logged can only
   be discarded.
+- **Forgot to finish?** When the last set is at least 30 minutes old, Finish also
+  offers to end the workout at that set, so idle hours don't count as training.
+- **Tap the weight to type it**, in kg or lb, with a comma or a point.
 - **Program editor.** Rename, add, reorder and delete days; add, remove, reorder and
   replace exercises; edit sets, reps, rest range and load increment. It uses the same
   limits as import, so an edited program always exports. A day's focus follows its
@@ -538,6 +548,52 @@ a suggestion, a one-line reason and the rows to pre-fill. The first matching rul
   with the goal as a dashed line), **distance per week** and **average heart rate**
   per session. Touch a chart to read a week or a session.
 
+### Workout history
+
+- **Progress → Workouts** shows the last three finished workouts; **See all** lists
+  every one by month.
+- **Tap a set to correct it** (weight, reps, RIR), swipe to delete it, add notes, or
+  delete the workout. Records, charts, the pre-fill and progression are computed from
+  the stored sets, so one correction fixes them all.
+- **Deleting a workout** also clears its lift day, unless another workout is on that
+  day. The program keeps its place in the rotation. A workout's last set can't be
+  deleted on its own.
+- Screens hold `WorkoutRecord` values, not SwiftData models: reading a deleted model
+  crashes, a value can't.
+
+### Backup and restore
+
+- **Settings → Backup → Back up now** saves one JSON file with everything: workouts,
+  cardio, food, weigh-ins, attendance, programs, exercises, partners, targets and
+  settings. The app has no server, so without a backup, deleting the app deletes your
+  history. The file is read back before it is saved.
+- **The file is not encrypted** and holds health data. Keep it somewhere private.
+- **Restore** checks the whole file first, shows its date and contents, and asks before
+  replacing everything. It is one atomic save, so it applies completely or not at all,
+  and it is refused during a workout or cardio session. An unfinished session is never
+  part of a backup.
+- The tabs leave the screen during a restore (`RestoreCoordinator`) and are rebuilt
+  from the restored data.
+- **Format:** `BackupDocument` in the core package, with a version number. Add optional
+  fields for additions; raise `currentVersion` and convert older files in
+  `BackupCodec` for anything else. Files from a newer app version are refused with a
+  message to update.
+
+### Gym reminders and first launch
+
+- **Gym reminder** (Settings, off by default, 17:00): "Gym day", on planned days only,
+  and not once you trained or marked the day as rest. The next two weeks are
+  rescheduled whenever the app opens or closes, so they stop after two weeks without
+  opening it.
+- **First launch** asks for units, planned days and the reminder, or restores a
+  backup. It is skipped for anyone who already trained with the app.
+
+### Privacy
+
+- `Shared/PrivacyInfo.xcprivacy` is the App Store privacy manifest for the app and the
+  widget: no tracking, no collected data, and `UserDefaults` as the only API that needs
+  a stated reason. Update it if you add such an API or a network call.
+
 ### Nutrition tab
 
 - **One day at a time.** The arrows reach back to your first launch (or your first
@@ -621,6 +677,31 @@ into an AI assistant along with your goals.
   axes with units, and each series, so Audio Graphs work.
 - `DesignSystemPreviews.swift` shows every component in dark, light and the largest
   text size in Xcode's canvas.
+
+## Testing Phase 10
+
+All of this works in the simulator.
+
+1. **First launch.** Delete the app and run it again. The welcome screen appears once.
+   Pick units and days, tap **Start training**; Settings shows the same choices.
+2. **Type a weight.** Start a workout and tap the weight. Type `82,5` or `82.5`,
+   then log the set: the next planned rows take the weight too. An empty field changes
+   nothing.
+3. **Correct a workout.** Finish the workout. In **Progress → Workouts**, open it, tap a
+   set, change the weight and save. The volume, the exercise's chart and the next
+   workout's pre-fill follow.
+4. **Delete.** Swipe a set away, then delete the workout. The day is no longer marked in
+   the calendar.
+5. **Back up and restore.** Settings → Backup → **Back up now**, save to Files. Log
+   something new, then **Restore a backup** with that file. The confirmation shows its
+   date and contents; afterwards the new entry is gone and all tabs work.
+6. **Wrong file.** Restore any other `.json` file: a message says it isn't a backup and
+   nothing changes.
+7. **Gym reminder.** Turn it on for today, two minutes ahead, and leave the app. The
+   notification names the next workout.
+8. **Forgotten workout.** Log a set, wait 30 minutes, then tap Finish: it offers to end
+   at the last set.
+9. **Largest text and VoiceOver** on the new screens, as in Phase 9.
 
 ## Testing Phase 9
 

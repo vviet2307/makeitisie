@@ -31,6 +31,17 @@ final class AppServices {
     /// The cardio Live Activity and interval cues. Inactive until `start()`,
     /// which only the app launch calls.
     let cardioCoordinator: CardioCoordinator
+    /// Finished workouts: browse, correct, delete.
+    let history: WorkoutHistoryService
+    /// The backup file: everything stored, written or restored at once.
+    let backup: BackupService
+    /// Restores a backup with the data screens off the display.
+    let restore: RestoreCoordinator
+    /// "Gym day" reminders. Inactive until `start()`, which only the app
+    /// launch calls.
+    let gymReminder: GymReminderScheduler
+    /// Whether the first-run setup is still to be shown.
+    let welcome: WelcomeStore
     /// Live Activity, rest notification and Live Activity buttons. Inactive
     /// until `restTimer.start()`, which only the app launch calls.
     let restTimer: RestTimerCoordinator
@@ -53,7 +64,7 @@ final class AppServices {
             exercises: exercises,
             settings: settings
         )
-        let sessions = WorkoutSessionRepository(context: context)
+        let sessions = WorkoutSessionRepository(context: context, calendar: calendar)
         let attendance = AttendanceRepository(context: context, calendar: calendar)
         let cardioSessions = CardioRepository(context: context, calendar: calendar)
         let progression = ProgressionService(sessions: sessions, defaults: defaults)
@@ -106,6 +117,45 @@ final class AppServices {
             liveActivity: RestLiveActivityController(),
             notifications: RestNotificationScheduler(settings: settings)
         )
+        self.history = WorkoutHistoryService(context: context, sessions: sessions, attendance: attendance)
+        let backup = BackupService(context: context, settings: settings, sessions: sessions, cardio: cardioSessions, defaults: defaults)
+        self.backup = backup
+        self.restore = RestoreCoordinator(backup: backup)
+        self.gymReminder = GymReminderScheduler(settings: settings, programs: programs, attendance: attendance, calendar: calendar)
+        self.welcome = WelcomeStore(defaults: defaults, sessions: sessions, cardio: cardioSessions)
+        restore.onRestored = { [weak self] in self?.dataWasRestored() }
+    }
+
+    /// Launch only: connects timers, Live Activities and reminders to iOS.
+    func start() {
+        restTimer.start()
+        proteinReminder.start()
+        cardioCoordinator.start()
+        gymReminder.start()
+    }
+
+    /// Reminders carry facts that change with time and training; called as
+    /// the app opens and closes.
+    func refreshReminders() {
+        proteinReminder.refresh()
+        gymReminder.refresh()
+    }
+
+    private func dataWasRestored() {
+        welcome.complete()
+        restTimer.refresh()
+        cardioCoordinator.refresh()
+        refreshReminders()
+        Task { await requestPermissionForRestoredReminders() }
+    }
+
+    /// Reminders that were on in the backup need this iPhone's permission.
+    private func requestPermissionForRestoredReminders() async {
+        guard let current = try? settings.current(),
+              current.gymReminderEnabled || current.proteinReminderEnabled,
+              await NotificationAuthorization.current() == .notDetermined else { return }
+        _ = await proteinReminder.requestPermission()
+        refreshReminders()
     }
 
     func seedIfNeeded() throws {

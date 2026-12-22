@@ -46,9 +46,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		27944C57B2318E1D674703F9 /* MakeitisieWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = MakeitisieWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		27944C57B2318E1D674703F9 /* MakeitisieWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MakeitisieWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		467D92C57A109BA44107E6A0 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
-		774C0BA5104C48A56DDD6B64 /* Makeitisie.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Makeitisie.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		774C0BA5104C48A56DDD6B64 /* Makeitisie.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Makeitisie.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB68893CC652CC5767217899 /* MakeitisieTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MakeitisieTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C6F275992F5376853E8CF505 /* MakeitisieCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MakeitisieCore; path = Packages/MakeitisieCore; sourceTree = SOURCE_ROOT; };
 		C9AE24AA402CE6A76BD5EF53 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
@@ -57,37 +57,21 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		2EFAA1E53B4477A369A0A672 /* MakeitisieWidgets */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
 			path = MakeitisieWidgets;
 			sourceTree = "<group>";
 		};
 		903361F1DB708E669BBE6C78 /* MakeitisieTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
 			path = MakeitisieTests;
 			sourceTree = "<group>";
 		};
 		D507B3E9E67C869F3EC82CA8 /* Shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
 			path = Shared;
 			sourceTree = "<group>";
 		};
 		EE93A86A134ECE5725BE9132 /* Makeitisie */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
 			path = Makeitisie;
 			sourceTree = "<group>";
 		};
@@ -173,8 +157,8 @@
 				BCE257C40B9ACB659778DC0F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				EE93A86A134ECE5725BE9132 /* Makeitisie */,
 				D507B3E9E67C869F3EC82CA8 /* Shared */,
+				EE93A86A134ECE5725BE9132 /* Makeitisie */,
 			);
 			name = Makeitisie;
 			packageProductDependencies = (
@@ -240,11 +224,9 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					1B2AB8C40CCBC6A8AA4FFDCC = {
-						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
 					69967740B645535A80E76F6E = {
-						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
 					6D11C1B79661A8B1337A843F = {

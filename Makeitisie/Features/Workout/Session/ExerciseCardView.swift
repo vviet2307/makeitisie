@@ -164,6 +164,7 @@ struct FocusedSetEditor: View {
     let set: LoggedSet
     let sessionExercise: SessionExercise
     @Bindable var viewModel: ActiveWorkoutViewModel
+    @State private var isTypingWeight = false
 
     var body: some View {
         if let draft = viewModel.draft {
@@ -203,12 +204,16 @@ struct FocusedSetEditor: View {
                 ValueStepper(
                     title: "Weight",
                     valueText: viewModel.weightText(draft.weightKg, for: sessionExercise.exercise),
-                    caption: "Step \(WeightFormatter.string(fromKilograms: viewModel.weightStepper.unit.toKilograms(viewModel.weightStepper.step), unit: viewModel.weightUnit))",
+                    caption: "Tap to type · step \(WeightFormatter.string(fromKilograms: viewModel.weightStepper.unit.toKilograms(viewModel.weightStepper.step), unit: viewModel.weightUnit))",
                     canDecrement: viewModel.weightStepper.canDecrement(kilograms: draft.weightKg),
                     canIncrement: viewModel.weightStepper.canIncrement(kilograms: draft.weightKg),
                     onDecrement: { viewModel.decrementWeight() },
-                    onIncrement: { viewModel.incrementWeight() }
+                    onIncrement: { viewModel.incrementWeight() },
+                    onTypeValue: { isTypingWeight = true }
                 )
+                .weightEntryAlert(isPresented: $isTypingWeight, kilograms: draft.weightKg, unit: viewModel.weightUnit) {
+                    viewModel.setWeight($0)
+                }
 
                 ValueStepper(
                     title: "Reps",
@@ -219,19 +224,7 @@ struct FocusedSetEditor: View {
                     onIncrement: { viewModel.incrementReps() }
                 )
 
-                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text("Reps in reserve (optional)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Picker("Reps in reserve", selection: $viewModel.rir) {
-                        Text("–").tag(Int?.none)
-                        ForEach(SetLoggingLimits.rir, id: \.self) { value in
-                            Text(value == SetLoggingLimits.rir.upperBound ? "\(value)+" : "\(value)")
-                                .tag(Int?.some(value))
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
+                RepsInReservePicker(selection: $viewModel.rir)
 
                 Button {
                     viewModel.logFocusedSet()

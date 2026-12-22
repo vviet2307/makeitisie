@@ -32,9 +32,11 @@ struct TrainedExercise: Identifiable {
 @MainActor
 final class WorkoutSessionRepository {
     private let context: ModelContext
+    private let calendar: Calendar
 
-    init(context: ModelContext) {
+    init(context: ModelContext, calendar: Calendar = .current) {
         self.context = context
+        self.calendar = calendar
     }
 
     /// The unfinished session, if any. The app allows only one at a time.
@@ -42,6 +44,32 @@ final class WorkoutSessionRepository {
         var descriptor = FetchDescriptor<WorkoutSession>(
             predicate: #Predicate<WorkoutSession> { $0.endedAt == nil },
             sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
+    /// Finished workouts, newest first.
+    func finishedSessions(limit: Int? = nil) throws -> [WorkoutSession] {
+        var descriptor = FetchDescriptor<WorkoutSession>(
+            predicate: #Predicate<WorkoutSession> { $0.endedAt != nil },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        if let limit {
+            descriptor.fetchLimit = max(0, limit)
+        }
+        return try context.fetch(descriptor)
+    }
+
+    /// Finished workouts that started on `date`'s day.
+    func finishedSessions(startedOn date: Date) throws -> [WorkoutSession] {
+        try finishedSessions().filter { calendar.isDate($0.startedAt ?? $0.date, inSameDayAs: date) }
+    }
+
+    /// The finished workout with this id; `nil` once it's deleted.
+    func finishedSession(_ id: PersistentIdentifier) throws -> WorkoutSession? {
+        var descriptor = FetchDescriptor<WorkoutSession>(
+            predicate: #Predicate<WorkoutSession> { $0.persistentModelID == id && $0.endedAt != nil }
         )
         descriptor.fetchLimit = 1
         return try context.fetch(descriptor).first

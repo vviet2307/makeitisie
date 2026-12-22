@@ -148,10 +148,18 @@ final class WorkoutSessionService {
         return session
     }
 
+    /// The time of the last logged set when the workout looks forgotten;
+    /// finishing then keeps the idle hours out of its duration.
+    func forgottenEnd(of session: WorkoutSession, now: Date = .now) -> Date? {
+        WorkoutEnd.forgottenEnd(lastSetAt: session.sets.compactMap(\.completedAt).max(), now: now)
+    }
+
     /// Ends the workout: unlogged rows and untouched exercises are dropped,
     /// the program moves to the day after the one trained, and the day counts
     /// as a lift day for attendance. The summary lists personal records and
     /// the exercises to load heavier next time.
+    ///
+    /// - Parameter now: When it ended; see `forgottenEnd(of:now:)`.
     @discardableResult
     func finish(_ session: WorkoutSession, now: Date = .now) throws -> WorkoutSummary {
         guard !session.isFinished else { throw WorkoutSessionError.sessionFinished }
@@ -204,7 +212,7 @@ final class WorkoutSessionService {
             throw WorkoutSessionError.setNotInSession
         }
         guard !session.isFinished else { throw WorkoutSessionError.sessionFinished }
-        try validate(weightKg: weightKg, reps: reps, rir: rir)
+        try Self.validate(weightKg: weightKg, reps: reps, rir: rir)
 
         let isNew = !set.isCompleted
         let performer = set.performedBy
@@ -542,7 +550,8 @@ final class WorkoutSessionService {
         guard !session.isFinished else { throw WorkoutSessionError.sessionFinished }
     }
 
-    private func validate(weightKg: Double, reps: Int, rir: Int?) throws {
+    /// The limits for a logged set, also for corrections in the history.
+    static func validate(weightKg: Double, reps: Int, rir: Int?) throws {
         guard weightKg.isFinite, (0...WeightStepper.maximumKilograms).contains(weightKg) else {
             throw WorkoutSessionError.invalidValue("Weight must be between 0 and \(Int(WeightStepper.maximumKilograms)) kg.")
         }

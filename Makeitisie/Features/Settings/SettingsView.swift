@@ -3,9 +3,10 @@ import SwiftUI
 import UIKit
 
 /// App settings: appearance, units, training defaults, planned gym days,
-/// the rest alert, the protein reminder and cardio calories.
+/// the gym and protein reminders, the rest alert, cardio calories and backups.
 struct SettingsView: View {
     @State private var viewModel: SettingsViewModel
+    private let services: AppServices
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
@@ -13,8 +14,10 @@ struct SettingsView: View {
         _viewModel = State(initialValue: SettingsViewModel(
             repository: services.settings,
             restTimer: services.restTimer,
-            proteinReminder: services.proteinReminder
+            proteinReminder: services.proteinReminder,
+            gymReminder: services.gymReminder
         ))
+        self.services = services
     }
 
     var body: some View {
@@ -60,15 +63,26 @@ struct SettingsView: View {
             }
 
             Section {
+                Toggle("Gym reminder", isOn: $viewModel.gymReminderEnabled)
+                    .frame(minHeight: Theme.Size.minimumTapTarget)
+                if viewModel.gymReminderEnabled {
+                    DatePicker("Time", selection: $viewModel.gymReminderTime, displayedComponents: .hourAndMinute)
+                        .frame(minHeight: Theme.Size.minimumTapTarget)
+                }
+                if viewModel.isGymReminderBlocked {
+                    allowNotificationsButton
+                }
+            } header: {
+                Text("Gym reminder")
+            } footer: {
+                Text("On your planned days, until you've trained or marked the day as rest.")
+            }
+
+            Section {
                 Toggle("Rest alerts", isOn: $viewModel.restAlertsEnabled)
                     .frame(minHeight: Theme.Size.minimumTapTarget)
                 if viewModel.isRestAlertBlocked {
-                    Button {
-                        openNotificationSettings()
-                    } label: {
-                        Label("Allow notifications in iOS Settings", systemImage: "bell.slash")
-                    }
-                    .frame(minHeight: Theme.Size.minimumTapTarget)
+                    allowNotificationsButton
                 }
             } header: {
                 Text("Rest timer")
@@ -84,12 +98,7 @@ struct SettingsView: View {
                         .frame(minHeight: Theme.Size.minimumTapTarget)
                 }
                 if viewModel.isProteinReminderBlocked {
-                    Button {
-                        openNotificationSettings()
-                    } label: {
-                        Label("Allow notifications in iOS Settings", systemImage: "bell.slash")
-                    }
-                    .frame(minHeight: Theme.Size.minimumTapTarget)
+                    allowNotificationsButton
                 }
             } header: {
                 Text("Nutrition")
@@ -118,8 +127,10 @@ struct SettingsView: View {
                 Text("Cardio calories are kept apart from your calorie target unless you add a share back. Calorie-burn estimates are often off by 20–40 %, so adding back 0–50 % is safer when cutting. Protein never changes.")
             }
 
+            BackupSection(services: services)
+
             Section("About") {
-                LabeledContent("Version", value: Self.appVersion)
+                LabeledContent("Version", value: AppVersion.current)
                 Label("All data stays on this iPhone. No account, no cloud.", systemImage: "lock.iphone")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -136,6 +147,15 @@ struct SettingsView: View {
         }
     }
 
+    private var allowNotificationsButton: some View {
+        Button {
+            openNotificationSettings()
+        } label: {
+            Label("Allow notifications in iOS Settings", systemImage: "bell.slash")
+        }
+        .frame(minHeight: Theme.Size.minimumTapTarget)
+    }
+
     private func openNotificationSettings() {
         guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
         openURL(url)
@@ -148,60 +168,6 @@ struct SettingsView: View {
             }
         }
         .frame(minHeight: Theme.Size.minimumTapTarget)
-    }
-
-    private static var appVersion: String {
-        let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "–"
-        let build = info?["CFBundleVersion"] as? String ?? "–"
-        return "\(version) (\(build))"
-    }
-}
-
-/// "Planned days": seven toggles in the locale's week order.
-private struct WeekdayPicker: View {
-    let selection: Set<Int>
-    let onToggle: (Int) -> Void
-
-    private let calendar = Calendar.current
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            Text("Planned days")
-            HStack(spacing: Theme.Spacing.xxs) {
-                ForEach(calendar.orderedWeekdays, id: \.self) { weekday in
-                    dayButton(weekday)
-                }
-            }
-        }
-        .padding(.vertical, Theme.Spacing.xxs)
-        .haptic(.selection, trigger: selection)
-    }
-
-    private func dayButton(_ weekday: Int) -> some View {
-        let isPlanned = selection.contains(weekday)
-        return Button {
-            onToggle(weekday)
-        } label: {
-            Text(symbol(for: weekday, in: calendar.veryShortStandaloneWeekdaySymbols))
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: Theme.Size.minimumTapTarget)
-                .foregroundStyle(isPlanned ? Color.white : Color.primary)
-                .background(
-                    isPlanned ? Theme.Palette.accentFill : Theme.Palette.controlBackground,
-                    in: RoundedRectangle(cornerRadius: Theme.Radius.tag, style: .continuous)
-                )
-                .contentShape(Rectangle())
-        }
-        // Plain style: in a Form row, each button gets its own tap.
-        .buttonStyle(.plain)
-        .accessibilityLabel(symbol(for: weekday, in: calendar.standaloneWeekdaySymbols))
-        .accessibilityValue(isPlanned ? "Planned" : "Not planned")
-        .accessibilityAddTraits(isPlanned ? .isSelected : [])
-    }
-
-    private func symbol(for weekday: Int, in symbols: [String]) -> String {
-        symbols.indices.contains(weekday - 1) ? symbols[weekday - 1] : "\(weekday)"
     }
 }
 

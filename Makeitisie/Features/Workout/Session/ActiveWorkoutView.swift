@@ -54,7 +54,14 @@ struct ActiveWorkoutView: View {
                 Text("Sets logged for this exercise in this workout are deleted too.")
             }
             .confirmationDialog("Finish workout?", isPresented: $isConfirmingFinish, titleVisibility: .visible) {
-                Button("Finish workout") { viewModel.finish() }
+                if let end = viewModel.forgottenEnd {
+                    Button("Finish at your last set, \(end.formatted(date: .omitted, time: .shortened))") {
+                        viewModel.finish(at: end)
+                    }
+                    Button("Finish now") { viewModel.finish() }
+                } else {
+                    Button("Finish workout") { viewModel.finish() }
+                }
                 Button("Keep training", role: .cancel) {}
             } message: {
                 Text(finishMessage)
@@ -295,11 +302,13 @@ struct ActiveWorkoutView: View {
 
     private var finishMessage: String {
         let pending = viewModel.pendingSetCount
-        switch pending {
-        case 0: return "All planned sets are logged."
-        case 1: return "1 planned set wasn't logged and will be dropped."
-        default: return "\(pending) planned sets weren't logged and will be dropped."
+        let sets = switch pending {
+        case 0: "All planned sets are logged."
+        case 1: "1 planned set wasn't logged and will be dropped."
+        default: "\(pending) planned sets weren't logged and will be dropped."
         }
+        guard viewModel.forgottenEnd != nil else { return sets }
+        return "Your last set was a while ago. Finishing at that time keeps the duration right. \(sets)"
     }
 }
 

@@ -245,6 +245,12 @@ final class ActiveWorkoutViewModel {
         showDraftInRest()
     }
 
+    /// A typed weight.
+    func setWeight(_ kilograms: Double) {
+        draft?.weightKg = kilograms
+        showDraftInRest()
+    }
+
     func incrementReps() {
         guard let reps = draft?.reps, reps < SetLoggingLimits.reps.upperBound else { return }
         draft?.reps = reps + 1
@@ -390,11 +396,18 @@ final class ActiveWorkoutViewModel {
 
     // MARK: - Finish
 
-    func finish() {
+    /// When the last set was logged, once it's long enough ago that the
+    /// workout was probably left running.
+    var forgottenEnd: Date? {
+        session.flatMap { workouts.forgottenEnd(of: $0) }
+    }
+
+    /// - Parameter end: When the workout ended; now unless it was left running.
+    func finish(at end: Date = .now) {
         guard let session else { return }
         do {
             let dayName = session.programDayName
-            let summary = try workouts.finish(session)
+            let summary = try workouts.finish(session, now: end)
             let nextDayName = session.programDay?.program?.nextDay?.name
             let partnerName = summary.duoSync == nil ? nil : session.partner?.name
             let suggestions = RestSuggestionsModel(

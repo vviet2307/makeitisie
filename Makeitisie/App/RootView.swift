@@ -16,8 +16,63 @@ struct RootView: View {
     let settings: UserSettings
 
     @State private var selection: AppTab = .workout
+    @State private var isWelcoming = false
 
     var body: some View {
+        @Bindable var restore = services.restore
+        Group {
+            if restore.isRestoring {
+                // No data screen may be on display during a restore; the
+                // tabs are built again from the restored data.
+                ProgressView("Restoring your backup…")
+                    .controlSize(.large)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.Palette.screenBackground)
+            } else {
+                tabs
+            }
+        }
+        .preferredColorScheme(settings.appearance.colorScheme)
+        .alert(
+            restore.outcome?.title ?? "",
+            isPresented: $restore.outcome.isPresent,
+            presenting: restore.outcome
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { outcome in
+            Text(outcome.message)
+        }
+        .haptic(trigger: restore.outcome) { _, outcome in
+            switch outcome {
+            case .restored: .success
+            case .failed: .error
+            case nil: nil
+            }
+        }
+        // Here, not on the tabs: they leave the display as a restore starts.
+        .onChange(of: restore.isRestoring) { _, isRestoring in
+            if isRestoring { isWelcoming = false }
+        }
+        .onChange(of: restore.outcome) { _, outcome in
+            if outcome == nil { updateWelcome() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active:
+                // A new day, food logged before the app was last closed, or an
+                // interval phase that changed while the app was suspended.
+                services.refreshReminders()
+                services.cardioCoordinator.refresh()
+            case .background:
+                // A workout, a rest mark or a program change since it opened.
+                services.refreshReminders()
+            default:
+                break
+            }
+        }
+    }
+
+    private var tabs: some View {
         TabView(selection: $selection) {
             WorkoutTabView(services: services)
                 .tabItem { Label("Workout", systemImage: "dumbbell.fill") }
@@ -31,15 +86,24 @@ struct RootView: View {
                 .tabItem { Label("Nutrition", systemImage: "fork.knife") }
                 .tag(AppTab.nutrition)
         }
-        .preferredColorScheme(settings.appearance.colorScheme)
-        .onChange(of: scenePhase) { _, phase in
-            // A new day, food logged before the app was last closed, or an
-            // interval phase that changed while the app was suspended.
-            if phase == .active {
-                services.proteinReminder.refresh()
-                services.cardioCoordinator.refresh()
-            }
+        .onAppear { updateWelcome() }
+        .fullScreenCover(isPresented: $isWelcoming) {
+            WelcomeView(services: services)
         }
+    }
+
+    /// The restore's result comes first: an alert and a cover can't open
+    /// together.
+    private func updateWelcome() {
+        isWelcoming = services.restore.outcome == nil && services.welcome.isNeeded
+    }
+}
+
+private extension Optional {
+    /// For alerts driven by an optional value: closing the alert clears it.
+    var isPresent: Bool {
+        get { self != nil }
+        set { if !newValue { self = nil } }
     }
 }
 

@@ -2,8 +2,8 @@ import Foundation
 import MakeitisieCore
 import Observation
 
-/// The Progress tab: attendance calendar and stats, trained exercises, the
-/// body-weight card and the cardio card.
+/// The Progress tab: attendance calendar and stats, recent workouts, trained
+/// exercises, the body-weight card and the cardio card.
 @MainActor
 @Observable
 final class ProgressTabViewModel {
@@ -14,6 +14,8 @@ final class ProgressTabViewModel {
     private(set) var streaks = AttendanceStreaks(current: 0, best: 0)
     private(set) var week = WeekAttendance(done: 0, target: 0)
     private(set) var plannedWeekdays: Set<Int> = []
+    /// The last three finished workouts.
+    private(set) var recentWorkouts: [WorkoutRecord] = []
     private(set) var exercises: [TrainedExercise] = []
     private(set) var bodyWeight = BodyWeightTrend.make(samples: [])
     private(set) var weightUnit: WeightUnit = .kg
@@ -34,6 +36,7 @@ final class ProgressTabViewModel {
     private var today = Date.now
 
     private let progress: ProgressService
+    private let history: WorkoutHistoryService
     private let cardio: CardioService
     private let bodyWeightSource: any BodyWeightSource
     private let settings: SettingsRepository
@@ -41,6 +44,7 @@ final class ProgressTabViewModel {
 
     init(services: AppServices, calendar: Calendar = .current) {
         self.progress = services.progress
+        self.history = services.history
         self.cardio = services.cardio
         self.bodyWeightSource = services.bodyWeight
         self.settings = services.settings
@@ -58,6 +62,7 @@ final class ProgressTabViewModel {
             self.attendance = attendance
             streaks = attendance.streaks(today: now)
             week = attendance.week(containing: now)
+            recentWorkouts = try history.workouts(limit: 3)
             exercises = try progress.trainedExercises()
             bodyWeight = BodyWeightTrend.make(samples: try bodyWeightSource.samples(), calendar: calendar)
             cardioWeeks = CardioStats.weeks(try cardio.records(), endingAt: now, count: CardioStats.chartWeeks, calendar: calendar)

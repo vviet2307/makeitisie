@@ -105,13 +105,7 @@ public enum FoodEntryRules {
     /// "." or "," as the decimal separator. Empty text is 0; anything else
     /// unreadable is `nil`.
     public static func number(from text: String) -> Double? {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return 0 }
-        let normalized = trimmed.replacingOccurrences(of: ",", with: ".")
-        guard normalized.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }),
-              normalized.filter({ $0 == "." }).count <= 1,
-              let value = Double(normalized), value.isFinite else { return nil }
-        return value
+        text.allSatisfy(\.isWhitespace) ? 0 : DecimalInput.number(from: text)
     }
 
     /// The numbers typed into quick add, or `nil` while a field isn't a

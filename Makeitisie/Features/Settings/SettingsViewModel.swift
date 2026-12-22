@@ -21,11 +21,18 @@ final class SettingsViewModel {
     private let repository: SettingsRepository
     private let restTimer: RestTimerCoordinator
     private let proteinReminder: ProteinReminderScheduler
+    private let gymReminder: GymReminderScheduler
 
-    init(repository: SettingsRepository, restTimer: RestTimerCoordinator, proteinReminder: ProteinReminderScheduler) {
+    init(
+        repository: SettingsRepository,
+        restTimer: RestTimerCoordinator,
+        proteinReminder: ProteinReminderScheduler,
+        gymReminder: GymReminderScheduler
+    ) {
         self.repository = repository
         self.restTimer = restTimer
         self.proteinReminder = proteinReminder
+        self.gymReminder = gymReminder
     }
 
     func load() {
@@ -92,6 +99,12 @@ final class SettingsViewModel {
         }
     }
 
+    /// First-run setup: as many gym days a week as there are planned days.
+    func matchWeeklyTargetToPlannedDays() {
+        guard !plannedWeekdays.isEmpty else { return }
+        weeklyGymTarget = plannedWeekdays.count
+    }
+
     /// The share of cardio calories added to the day's calorie target.
     var cardioKcalAddBack: CardioKcalAddBack {
         get { settings?.cardioKcalAddBack ?? .off }
@@ -122,6 +135,33 @@ final class SettingsViewModel {
             days.insert(weekday)
         }
         update { $0.plannedWeekdays = days.sorted() }
+        gymReminder.refresh()
+    }
+
+    /// "Gym day" on the planned days. Turning it on asks for permission if
+    /// iOS has never asked.
+    var gymReminderEnabled: Bool {
+        get { settings?.gymReminderEnabled ?? false }
+        set {
+            update { $0.gymReminderEnabled = newValue }
+            gymReminder.refresh()
+            if newValue {
+                Task { await requestReminderPermissionIfNeeded() }
+            }
+        }
+    }
+
+    var gymReminderTime: Date {
+        get { Self.time(fromMinuteOfDay: settings?.gymReminderMinuteOfDay ?? GymReminder.defaultMinuteOfDay) }
+        set {
+            let minute = Self.minuteOfDay(from: newValue, fallback: GymReminder.defaultMinuteOfDay)
+            update { $0.gymReminderMinuteOfDay = minute }
+            gymReminder.refresh()
+        }
+    }
+
+    var isGymReminderBlocked: Bool {
+        gymReminderEnabled && notificationPermission == .denied
     }
 
     /// Notification when a rest reaches its target. Turning it on asks for
@@ -157,16 +197,9 @@ final class SettingsViewModel {
 
     /// The reminder time as a date today, for a time picker.
     var proteinReminderTime: Date {
-        get {
-            let minute = settings?.proteinReminderMinuteOfDay ?? ProteinReminder.defaultMinuteOfDay
-            // Wall-clock hour and minute, so a daylight-saving day shows the same time.
-            return Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: .now)
-                ?? Calendar.current.startOfDay(for: .now)
-        }
+        get { Self.time(fromMinuteOfDay: settings?.proteinReminderMinuteOfDay ?? ProteinReminder.defaultMinuteOfDay) }
         set {
-            let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
-            let fallback = ProteinReminder.defaultMinuteOfDay
-            let minute = (parts.hour ?? fallback / 60) * 60 + (parts.minute ?? fallback % 60)
+            let minute = Self.minuteOfDay(from: newValue, fallback: ProteinReminder.defaultMinuteOfDay)
             update { $0.proteinReminderMinuteOfDay = minute }
             proteinReminder.refresh()
         }
@@ -200,6 +233,18 @@ final class SettingsViewModel {
         }
         notificationPermission = await proteinReminder.requestPermission()
         proteinReminder.refresh()
+        gymReminder.refresh()
+    }
+
+    /// Wall-clock hour and minute, so a daylight-saving day shows the same time.
+    private static func time(fromMinuteOfDay minute: Int) -> Date {
+        Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: .now)
+            ?? Calendar.current.startOfDay(for: .now)
+    }
+
+    private static func minuteOfDay(from date: Date, fallback: Int) -> Int {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return (parts.hour ?? fallback / 60) * 60 + (parts.minute ?? fallback % 60)
     }
 
     private func requestNotificationPermissionIfNeeded() async {

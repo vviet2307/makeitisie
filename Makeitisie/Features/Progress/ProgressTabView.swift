@@ -1,10 +1,14 @@
 import MakeitisieCore
+import SwiftData
 import SwiftUI
 
-/// Tab 2: attendance calendar and streaks, per-exercise progress, body
-/// weight and cardio.
+/// Tab 2: attendance calendar and streaks, finished workouts, per-exercise
+/// progress, body weight and cardio.
 struct ProgressTabView: View {
     enum Route: Hashable {
+        case workouts
+        /// By id: the workout may be deleted while its screen is open.
+        case workout(PersistentIdentifier)
         case exercise(Exercise)
         case bodyWeight
         case cardio
@@ -49,6 +53,8 @@ struct ProgressTabView: View {
                         }
                     }
 
+                    RecentWorkoutsSection(workouts: viewModel.recentWorkouts, unit: viewModel.weightUnit)
+
                     TrainedExercisesSection(exercises: viewModel.exercises, unit: viewModel.weightUnit)
 
                     BodyWeightCard(trend: viewModel.bodyWeight, unit: viewModel.weightUnit) {
@@ -75,6 +81,10 @@ struct ProgressTabView: View {
             }
             .navigationDestination(for: Route.self) { route in
                 switch route {
+                case .workouts:
+                    WorkoutHistoryView(services: services)
+                case let .workout(id):
+                    WorkoutDetailView(workoutID: id, services: services)
                 case let .exercise(exercise):
                     ExerciseProgressView(exercise: exercise, services: services)
                 case .bodyWeight:
@@ -127,6 +137,46 @@ struct ProgressTabView: View {
     private var dialogTitle: Text {
         guard let date = viewModel.marking.item?.date else { return Text("Mark day") }
         return Text(date, format: .dateTime.weekday(.wide).day().month(.wide))
+    }
+}
+
+/// The last finished workouts, and the way to all of them. Hidden until
+/// there is one: the exercises section already says how to start.
+private struct RecentWorkoutsSection: View {
+    let workouts: [WorkoutRecord]
+    let unit: WeightUnit
+
+    var body: some View {
+        if !workouts.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                HStack {
+                    ProgressSectionHeader(title: "Workouts", systemImage: "list.bullet")
+                    NavigationLink("See all", value: ProgressTabView.Route.workouts)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: Theme.Size.minimumTapTarget)
+                        .accessibilityLabel("See all workouts")
+                }
+                VStack(spacing: 0) {
+                    ForEach(workouts) { workout in
+                        NavigationLink(value: ProgressTabView.Route.workout(workout.id)) {
+                            HStack(spacing: Theme.Spacing.s) {
+                                WorkoutRow(workout: workout, unit: unit)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: Theme.Size.primaryTapTarget)
+                        }
+                        .buttonStyle(.plain)
+                        if workout.id != workouts.last?.id {
+                            Divider()
+                        }
+                    }
+                }
+                .card()
+            }
+        }
     }
 }
 

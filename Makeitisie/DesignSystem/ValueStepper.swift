@@ -12,6 +12,8 @@ struct ValueStepper: View {
     let canIncrement: Bool
     let onDecrement: () -> Void
     let onIncrement: () -> Void
+    /// Makes the value itself a button, to type it instead.
+    var onTypeValue: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -47,9 +49,28 @@ struct ValueStepper: View {
                 break
             }
         }
+        .accessibilityActions {
+            if let onTypeValue {
+                Button("Type a value", action: onTypeValue)
+            }
+        }
     }
 
+    @ViewBuilder
     private var valueBlock: some View {
+        if let onTypeValue {
+            Button(action: onTypeValue) {
+                valueLabel
+                    .frame(minHeight: Theme.Size.primaryTapTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            valueLabel
+        }
+    }
+
+    private var valueLabel: some View {
         VStack(spacing: 0) {
             Text(title)
                 .font(.caption.weight(.semibold))
