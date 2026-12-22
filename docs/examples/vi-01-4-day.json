@@ -1,0 +1,445 @@
+{
+  "days" : [
+    {
+      "exercises" : [
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "dumbbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Flat Dumbbell Press",
+          "primaryMuscle" : "chest",
+          "repRange" : {
+            "max" : 10,
+            "min" : 6
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Chest-Supported Row (Close Grip)",
+          "primaryMuscle" : "back",
+          "repRange" : {
+            "max" : 12,
+            "min" : 8
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "cable",
+          "loadIncrementKg" : 2.5,
+          "name" : "Lat Pulldown",
+          "primaryMuscle" : "back",
+          "repRange" : {
+            "max" : 12,
+            "min" : 8
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Pec Fly",
+          "primaryMuscle" : "chest",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 2
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "dumbbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Lateral Raise",
+          "primaryMuscle" : "shoulders",
+          "repRange" : {
+            "max" : 15,
+            "min" : 12
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "cable",
+          "loadIncrementKg" : 2.5,
+          "name" : "Overhead Triceps Extension",
+          "primaryMuscle" : "triceps",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "dumbbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Single-Arm Preacher Curl",
+          "primaryMuscle" : "biceps",
+          "repRange" : {
+            "max" : 12,
+            "min" : 8
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        }
+      ],
+      "muscleGroups" : [
+        "chest",
+        "back",
+        "shoulders",
+        "triceps",
+        "biceps"
+      ],
+      "name" : "Upper A"
+    },
+    {
+      "exercises" : [
+        {
+          "category" : "heavyCompound",
+          "equipment" : "machine",
+          "loadIncrementKg" : 5,
+          "name" : "Hack Squat",
+          "primaryMuscle" : "quads",
+          "repRange" : {
+            "max" : 10,
+            "min" : 6
+          },
+          "restSeconds" : {
+            "max" : 240,
+            "min" : 120,
+            "target" : 180
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "heavyCompound",
+          "equipment" : "barbell",
+          "loadIncrementKg" : 5,
+          "name" : "Romanian Deadlift",
+          "primaryMuscle" : "hamstrings",
+          "repRange" : {
+            "max" : 10,
+            "min" : 6
+          },
+          "restSeconds" : {
+            "max" : 240,
+            "min" : 120,
+            "target" : 180
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Seated Leg Curl",
+          "primaryMuscle" : "hamstrings",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Leg Extension",
+          "primaryMuscle" : "quads",
+          "repRange" : {
+            "max" : 15,
+            "min" : 12
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Standing Calf Raise",
+          "primaryMuscle" : "calves",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        }
+      ],
+      "muscleGroups" : [
+        "quads",
+        "hamstrings",
+        "glutes",
+        "calves"
+      ],
+      "name" : "Lower A"
+    },
+    {
+      "exercises" : [
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "dumbbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Incline Dumbbell Press",
+          "primaryMuscle" : "chest",
+          "repRange" : {
+            "max" : 12,
+            "min" : 8
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "cable",
+          "loadIncrementKg" : 2.5,
+          "name" : "Lat Pulldown",
+          "primaryMuscle" : "back",
+          "repRange" : {
+            "max" : 12,
+            "min" : 8
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Chest-Supported Row (Wide Grip)",
+          "primaryMuscle" : "back",
+          "repRange" : {
+            "max" : 12,
+            "min" : 8
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Pec Fly",
+          "primaryMuscle" : "chest",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 2
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "dumbbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Lateral Raise",
+          "primaryMuscle" : "shoulders",
+          "repRange" : {
+            "max" : 15,
+            "min" : 12
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "cable",
+          "loadIncrementKg" : 2.5,
+          "name" : "Triceps Pushdown",
+          "primaryMuscle" : "triceps",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "dumbbell",
+          "loadIncrementKg" : 2.5,
+          "name" : "Hammer Curl",
+          "primaryMuscle" : "biceps",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        }
+      ],
+      "muscleGroups" : [
+        "chest",
+        "back",
+        "shoulders",
+        "triceps",
+        "biceps"
+      ],
+      "name" : "Upper B"
+    },
+    {
+      "exercises" : [
+        {
+          "category" : "accessoryCompound",
+          "equipment" : "machine",
+          "loadIncrementKg" : 5,
+          "name" : "Leg Press",
+          "primaryMuscle" : "quads",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 180,
+            "min" : 90,
+            "target" : 120
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Seated Leg Curl",
+          "primaryMuscle" : "hamstrings",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Leg Extension",
+          "primaryMuscle" : "quads",
+          "repRange" : {
+            "max" : 15,
+            "min" : 12
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        },
+        {
+          "category" : "isolation",
+          "equipment" : "machine",
+          "loadIncrementKg" : 2.5,
+          "name" : "Standing Calf Raise",
+          "primaryMuscle" : "calves",
+          "repRange" : {
+            "max" : 15,
+            "min" : 10
+          },
+          "restSeconds" : {
+            "max" : 120,
+            "min" : 60,
+            "target" : 90
+          },
+          "sets" : 3
+        }
+      ],
+      "muscleGroups" : [
+        "quads",
+        "hamstrings",
+        "glutes",
+        "calves"
+      ],
+      "name" : "Lower B"
+    }
+  ],
+  "format" : "makeitisie.program",
+  "name" : "vi.01",
+  "notes" : "Four rotating days: every muscle twice a week, about 10–12 hard sets a week for chest, back and quads.\n\nEffort: stop each set with 1–2 good reps left and log that as RIR. When every set reaches the top of its rep range, add weight.\n\nCurls: one set is both arms. Start with the weaker arm and match its reps with the other. Log the weight of one dumbbell and the reps of one arm.\n\nRows: close grip keeps the elbows by your sides (lats). Wide grip uses a horizontal bar with the elbows flared (upper back).",
+  "schemaVersion" : 1
+}

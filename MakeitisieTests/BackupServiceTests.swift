@@ -119,7 +119,7 @@ struct BackupServiceTests {
         let new = try Phone()
         try new.services.backup.restore(try usedPhone().document())
         try new.services.seedIfNeeded()
-        #expect(try new.count(Program.self) == 1)
+        #expect(try new.count(Program.self) == 2)
 
         let program = try #require(try new.services.programs.activeProgram())
         let upperA = try #require(program.orderedDays.first)

@@ -6,6 +6,7 @@ app imports it.
 
 - Machine-readable schema: [`program.schema.json`](program.schema.json) (JSON Schema 2020-12)
 - Full example (the built-in program): [`examples/upper-lower-4-day.json`](examples/upper-lower-4-day.json)
+- Second built-in program, vi.01: [`examples/vi-01-4-day.json`](examples/vi-01-4-day.json)
 - Minimal example (optional fields omitted): [`examples/full-body-2-day-minimal.json`](examples/full-body-2-day-minimal.json)
 - Source of truth in code: `Packages/MakeitisieCore/Sources/MakeitisieCore/ProgramTransfer/`
 

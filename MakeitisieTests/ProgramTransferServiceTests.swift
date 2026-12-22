@@ -33,13 +33,14 @@ struct ProgramTransferServiceTests {
         ])
     }
 
-    @Test("Seeding creates the active Upper/Lower program exactly once")
+    @Test("Seeding creates the built-in programs exactly once, Upper/Lower active")
     func seeding() throws {
         try services.seedIfNeeded()
         try services.seedIfNeeded()
 
         let programs = try services.programs.allPrograms()
-        #expect(programs.count == 1)
+        #expect(programs.map(\.name) == [DefaultProgram.name, Vi01Program.name])
+        #expect(programs.filter(\.isActive).count == 1)
         let program = try #require(programs.first)
         #expect(program.name == DefaultProgram.name)
         #expect(program.isActive)
@@ -47,13 +48,34 @@ struct ProgramTransferServiceTests {
         #expect(try services.settings.current().seedVersion == SeedDataService.currentSeedVersion)
     }
 
-    @Test("Deleting the seeded program does not bring it back")
+    @Test("Deleting the seeded programs does not bring them back")
     func seedNotRecreated() throws {
         try services.seedIfNeeded()
-        let program = try #require(try services.programs.activeProgram())
-        try services.programs.delete(program)
+        for program in try services.programs.allPrograms() {
+            try services.programs.delete(program)
+        }
         try services.seedIfNeeded()
         #expect(try services.programs.count() == 0)
+    }
+
+    @Test("An existing install gains vi.01 and keeps training its own program")
+    func seedAddsVi01ToExistingInstall() throws {
+        // As left by seed version 1, with the built-in program since deleted.
+        try services.settings.current().seedVersion = 1
+        try services.programTransfer.importProgram(sampleDocument, makeActive: true)
+
+        try services.seedIfNeeded()
+
+        #expect(try services.programs.allPrograms().map(\.name) == ["Push Pull", Vi01Program.name])
+        #expect(try services.programs.activeProgram()?.name == "Push Pull")
+        #expect(try services.settings.current().seedVersion == SeedDataService.currentSeedVersion)
+    }
+
+    @Test("vi.01 is stored as designed and shares the library with Upper/Lower")
+    func vi01RoundTrip() throws {
+        try services.seedIfNeeded()
+        let program = try #require(try services.programs.allPrograms().first { $0.name == Vi01Program.name })
+        #expect(services.programTransfer.exportDocument(for: program) == Vi01Program.document)
     }
 
     @Test("Import keeps day and exercise order and resolves defaults")

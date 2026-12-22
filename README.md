@@ -291,9 +291,10 @@ promo/            the guide video and the scripts that render it
 - **One exercise library**, matched by name (case, accent and spacing insensitive), so
   history follows the movement across programs and imports.
 - **`isCompound` is derived from `category`**, so the two can never disagree.
-- **Seeding uses the import path.** The built-in program is a `ProgramDocument` that
-  goes through the same validation as user files. A stored `seedVersion` makes seeding
-  run once, and a deleted default program is never re-created.
+- **Seeding uses the import path.** The built-in programs (*Upper/Lower 4-Day* and
+  *vi.01*) are `ProgramDocument`s that go through the same validation as user files. A
+  stored `seedVersion` adds each one once, also to existing installs. A deleted program
+  is never re-created, and an update never changes which program is active.
 - **Nutrition targets are versioned** (`effectiveFrom`), so past days are judged
   against the targets that applied then.
 - **Planned weekdays** are stored in settings (default Mon/Tue/Thu/Fri, editable under
@@ -646,6 +647,61 @@ See [docs/PROGRAM_FORMAT.md](docs/PROGRAM_FORMAT.md). Programs → Import accept
 only on confirmation. A program's Export menu shares a `.json` file or copies the JSON.
 **Copy AI prompt** puts a description of the format on the clipboard, ready to paste
 into an AI assistant along with your goals.
+
+### The vi.01 program
+
+A 4-day Upper/Lower rotation (`Vi01Program`), added next to the default program. To
+train it: Workout → Programs → swipe right on **vi.01** → **Make active**. The same
+program as a file: [docs/examples/vi-01-4-day.json](docs/examples/vi-01-4-day.json).
+
+| Upper A | Lower A | Upper B | Lower B |
+|---|---|---|---|
+| Flat Dumbbell Press 3 × 6–10 | Hack Squat 3 × 6–10 | Incline Dumbbell Press 3 × 8–12 | Leg Press 3 × 10–15 |
+| Chest-Supported Row (Close Grip) 3 × 8–12 | Romanian Deadlift 3 × 6–10 | Lat Pulldown 3 × 8–12 | Seated Leg Curl 3 × 10–15 |
+| Lat Pulldown 3 × 8–12 | Seated Leg Curl 3 × 10–15 | Chest-Supported Row (Wide Grip) 3 × 8–12 | Leg Extension 3 × 12–15 |
+| Pec Fly 2 × 10–15 | Leg Extension 3 × 12–15 | Pec Fly 2 × 10–15 | Standing Calf Raise 3 × 10–15 |
+| Lateral Raise 3 × 12–15 | Standing Calf Raise 3 × 10–15 | Lateral Raise 3 × 12–15 | |
+| Overhead Triceps Extension 3 × 10–15 | | Triceps Pushdown 3 × 10–15 | |
+| Single-Arm Preacher Curl 3 × 8–12 | | Hammer Curl 3 × 10–15 | |
+
+Weekly direct sets: back 12, quads 12, chest 10, hamstrings 9, and 6 each for side
+delts, triceps, biceps and calves. Counting presses and rows as half a set for the arms
+adds 3 for triceps and 6 for biceps.
+
+Why it looks like this (checked December 2026, mostly from abstracts; many of the
+exercise comparisons are small, short studies):
+
+- **About 10–12 weekly sets for the big muscles.** More sets give more growth with
+  diminishing returns, and indirect sets count for about half
+  ([Pelland et al. 2025](https://link.springer.com/article/10.1007/s40279-025-02344-w)).
+  In a deficit the evidence for higher volume is mixed: a
+  [2022 review](https://pmc.ncbi.nlm.nih.gov/articles/PMC9012799/) leans towards 10 or
+  more sets but calls the data limited.
+- **Each muscle twice a week** mainly keeps sessions short. Frequency clearly helps
+  strength; its effect on size may be negligible (Pelland et al.).
+- **1–2 reps in reserve.** Growth improves closer to failure, while strength gains are
+  similar across a wide range
+  ([Robinson et al. 2024](https://link.springer.com/article/10.1007/s40279-024-02069-2)). Leaving a rep also
+  lets the progression engine add weight.
+- **Overhead extensions as well as pushdowns.** Overhead work grew the whole triceps more
+  (+19.9% vs +13.9%, [Maeo et al. 2022](https://pubmed.ncbi.nlm.nih.gov/35819335/)).
+- **Leg curls and Romanian deadlifts next to hack squat and leg press.** Ten weeks of
+  squats didn't grow the hamstrings or the rectus femoris
+  ([Kubo et al. 2019](https://link.springer.com/article/10.1007/s00421-019-04181-y)), so
+  leg extensions are in too. Seated curls beat lying ones (+14% vs +9%,
+  [Maeo et al. 2021](https://pubmed.ncbi.nlm.nih.gov/33009197/)).
+- **Both rows.** In an EMG study the narrow grip worked the lats more and the wide grip
+  the trapezius more
+  ([Padovan et al. 2025](https://jhk.termedia.pl/High-Density-Surface-Electromyography-Excitation-of-Prime-Movers-in-the-Narrow-vs,209550,0,2.html)).
+- **Flat and incline presses.** Incline added more thickness at one upper-chest site,
+  with similar strength gains
+  ([Chaves et al. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7449336)).
+- **Preacher curls** favoured growth near the elbow in
+  [one trial](https://pubmed.ncbi.nlm.nih.gov/39809454/); other trials found no regional
+  difference. Training one arm at a time grows muscle about as well as both together
+  ([2025 meta-analysis](https://pubmed.ncbi.nlm.nih.gov/39794667/)).
+- **Lateral raises** cover the side delts; dumbbells and cables work equally well
+  ([Larsen et al. 2025](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12277279/)).
 
 ### Design system
 
@@ -1038,7 +1094,7 @@ Nothing in Phase 2 needs a real device, but haptics only play on an iPhone.
    all 4 days.
 3. Export → **Share JSON file** → Save to Files. Then Programs → Import → **Choose a
    JSON file** → pick it → the preview shows "25 already in your library, 0 new" →
-   Import. Two programs now exist.
+   Import. Three programs now exist (*vi.01* is built in, too).
 4. Programs → Import → **Copy AI prompt**, paste into an AI chat with your goals, copy
    its whole reply, paste it into the import field (or use the Paste button) →
    **Preview** → Import.
@@ -1048,8 +1104,8 @@ Nothing in Phase 2 needs a real device, but haptics only play on an iPhone.
    Swipe left → Delete → confirm.
 7. Workout → Settings (gear): switch Appearance (Dark is the default) and Units; the
    increments snap to the unit's plates (2.5 kg → 5 lb).
-8. Force-quit and relaunch: everything persists, and the default program is not
-   re-created after you delete it.
+8. Force-quit and relaunch: everything persists, and the built-in programs are not
+   re-created after you delete them.
 
 Nothing in Phase 1 needs a real device.
 

@@ -74,7 +74,8 @@ public enum DefaultProgram {
 
     // MARK: - Helpers
 
-    private static func entry(
+    /// A fully explicit exercise entry. Shared by the built-in programs.
+    static func entry(
         _ name: String,
         _ primaryMuscle: MuscleGroup,
         _ equipment: Equipment,
